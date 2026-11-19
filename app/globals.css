@@ -1,26 +1,547 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ------------------------------------------------------------------
+   Geo-Note — дизайн-токены
+   Раскладка не меняется между темами, меняются только значения токенов.
+   Тема: системная (prefers-color-scheme) или принудительная через
+   <html data-theme="light|dark">.
+   ------------------------------------------------------------------ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  color-scheme: light;
+
+  /* Цвета — светлая тема */
+  --gn-bg: #f6f8fa;
+  --gn-surface: #ffffff;
+  --gn-border: #d0d7de;
+  --gn-divider: #eaeef2;
+  --gn-text: #1f2328;
+  --gn-muted: #57606a;
+  --gn-accent: #166534;
+  --gn-accent-hover: #14532d;
+  --gn-accent-soft: #e3f1e6;
+  --gn-on-accent: #ffffff;
+  --gn-link: #0969da;
+  --gn-danger: #b42318;
+  --gn-danger-soft: #fdecea;
+  --gn-stripe: #e6eaef;
+  --gn-focus: rgba(22, 101, 52, 0.35);
+
+  /* Градиент знака — нейтрален к теме */
+  --gn-logo-gradient: linear-gradient(135deg, #34d3c8, #1e9650 55%, #15803d);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --gn-bg: #0d1117;
+    --gn-surface: #161b22;
+    --gn-border: #30363d;
+    --gn-divider: #21262d;
+    --gn-text: #e6edf3;
+    --gn-muted: #8b949e;
+    --gn-accent: #1a7f37;
+    --gn-accent-hover: #238636;
+    --gn-accent-soft: #12301d;
+    --gn-on-accent: #ffffff;
+    --gn-link: #4493f8;
+    --gn-danger: #f85149;
+    --gn-danger-soft: #2d1214;
+    --gn-stripe: #21262d;
+    --gn-focus: rgba(46, 160, 67, 0.45);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --gn-bg: #0d1117;
+  --gn-surface: #161b22;
+  --gn-border: #30363d;
+  --gn-divider: #21262d;
+  --gn-text: #e6edf3;
+  --gn-muted: #8b949e;
+  --gn-accent: #1a7f37;
+  --gn-accent-hover: #238636;
+  --gn-accent-soft: #12301d;
+  --gn-on-accent: #ffffff;
+  --gn-link: #4493f8;
+  --gn-danger: #f85149;
+  --gn-danger-soft: #2d1214;
+  --gn-stripe: #21262d;
+  --gn-focus: rgba(46, 160, 67, 0.45);
+}
+
+/* Токены → утилиты Tailwind: bg-surface, border-border, text-muted, bg-accent … */
+@theme inline {
+  --color-bg: var(--gn-bg);
+  --color-surface: var(--gn-surface);
+  --color-border: var(--gn-border);
+  --color-divider: var(--gn-divider);
+  --color-text: var(--gn-text);
+  --color-muted: var(--gn-muted);
+  --color-accent: var(--gn-accent);
+  --color-accent-hover: var(--gn-accent-hover);
+  --color-accent-soft: var(--gn-accent-soft);
+  --color-on-accent: var(--gn-on-accent);
+  --color-link: var(--gn-link);
+  --color-danger: var(--gn-danger);
+  --color-danger-soft: var(--gn-danger-soft);
+  --color-stripe: var(--gn-stripe);
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --radius-control: 6px;
+  --radius-panel: 8px;
+}
+
+@layer base {
+  html {
+    background: var(--gn-bg);
+  }
+
+  body {
+    margin: 0;
+    background: var(--gn-bg);
+    color: var(--gn-text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  @media (max-width: 899px) {
+    body {
+      font-size: 14px;
+    }
+  }
+
+  a {
+    color: var(--gn-link);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gn-accent);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--gn-muted);
+    opacity: 1;
+  }
+}
+
+@layer components {
+  /* Панель (карточка) */
+  .gn-panel {
+    background: var(--gn-surface);
+    border: 1px solid var(--gn-border);
+    border-radius: var(--radius-panel);
+  }
+
+  /* Поле ввода */
+  .gn-input {
+    width: 100%;
+    min-height: 32px;
+    padding: 5px 10px;
+    font: inherit;
+    color: var(--gn-text);
+    background: var(--gn-surface);
+    border: 1px solid var(--gn-border);
+    border-radius: var(--radius-control);
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .gn-input:focus {
+    outline: none;
+    border-color: var(--gn-accent);
+    box-shadow: 0 0 0 3px var(--gn-focus);
+  }
+  .gn-input[aria-invalid="true"] {
+    border-color: var(--gn-danger);
+  }
+
+  /* Кнопки */
+  .gn-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 5px 10px;
+    font: inherit;
+    color: var(--gn-muted);
+    background: var(--gn-surface);
+    border: 1px solid var(--gn-border);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition: background-color 0.12s, color 0.12s;
+  }
+  .gn-btn:hover {
+    color: var(--gn-text);
+    background: var(--gn-bg);
+    text-decoration: none; /* у ссылок-кнопок */
+  }
+  .gn-btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .gn-btn-primary {
+    min-height: 36px;
+    padding: 9px;
+    font-weight: 600;
+    color: var(--gn-on-accent);
+    background: var(--gn-accent);
+    border-color: var(--gn-accent);
+  }
+  .gn-btn-primary:hover {
+    color: var(--gn-on-accent);
+    background: var(--gn-accent-hover);
+  }
+  .gn-btn-ghost {
+    border-color: transparent;
+    background: transparent;
+  }
+  /* Компактная кнопка — действия в заголовке панели («Все записи», «На карте») */
+  .gn-btn-sm {
+    min-height: 26px;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+
+  /* Вкладки */
+  .gn-tabs {
+    display: flex;
+    gap: 18px;
+    border-bottom: 1px solid var(--gn-border);
+  }
+  .gn-tab {
+    padding: 8px 2px;
+    margin-bottom: -1px;
+    font: inherit;
+    color: var(--gn-muted);
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+  }
+  .gn-tab[aria-selected="true"] {
+    color: var(--gn-text);
+    font-weight: 600;
+    border-bottom-color: var(--gn-accent);
+  }
+
+  /* Плашка-заглушка (превью) */
+  .gn-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gn-muted);
+    border-radius: var(--radius-control);
+    background: repeating-linear-gradient(
+      45deg,
+      var(--gn-stripe),
+      var(--gn-stripe) 6px,
+      var(--gn-bg) 6px,
+      var(--gn-bg) 12px
+    );
+  }
+
+  /* Всплывающее меню под кнопкой */
+  .gn-popover {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 30;
+    margin-top: 4px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+  .gn-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    font: inherit;
+    text-align: left;
+    color: var(--gn-text);
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+  .gn-menu-item:hover {
+    text-decoration: none;
+    background: var(--gn-bg);
+  }
+  .gn-menu-sep {
+    height: 1px;
+    margin: 4px 0;
+    background: var(--gn-divider);
+  }
+
+  /* Переключатель вкл/выкл на основе checkbox */
+  .gn-switch {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--gn-border);
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .gn-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #fff;
+    transition: transform 0.15s;
+  }
+  .gn-switch:checked {
+    background: var(--gn-accent);
+  }
+  .gn-switch:checked::after {
+    transform: translateX(14px);
+  }
+
+  /* Подпись поля формы */
+  .gn-label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .gn-label > span:first-child {
+    font-weight: 600;
+  }
+
+  /* Метка-«таблетка» */
+  .gn-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--gn-muted);
+    background: var(--gn-surface);
+    border: 1px solid var(--gn-border);
+    border-radius: 999px;
+  }
+
+  /* Переключатель вида: группа кнопок, нажатая подсвечена */
+  .gn-seg {
+    display: inline-flex;
+    border: 1px solid var(--gn-border);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+  .gn-seg > button {
+    min-height: 30px;
+    padding: 5px 10px;
+    font: inherit;
+    color: var(--gn-muted);
+    background: var(--gn-surface);
+    border: 0;
+    cursor: pointer;
+  }
+  .gn-seg > button + button {
+    border-left: 1px solid var(--gn-border);
+  }
+  .gn-seg > button:hover {
+    color: var(--gn-text);
+  }
+  .gn-seg > button[aria-pressed="true"] {
+    color: var(--gn-on-accent);
+    background: var(--gn-accent);
+  }
+
+  /* Тот же переключатель на радиокнопках — для форм */
+  .gn-seg-item {
+    display: flex;
+  }
+  .gn-seg-item + .gn-seg-item {
+    border-left: 1px solid var(--gn-border);
+  }
+  .gn-seg-item > span {
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 5px 10px;
+    color: var(--gn-muted);
+    background: var(--gn-surface);
+    cursor: pointer;
+  }
+  .gn-seg-item > span:hover {
+    color: var(--gn-text);
+  }
+  .gn-seg-item > input:checked + span {
+    color: var(--gn-on-accent);
+    background: var(--gn-accent);
+  }
+  .gn-seg-item > input:focus-visible + span,
+  .gn-chip > input:focus-visible + span {
+    outline: 2px solid var(--gn-accent);
+    outline-offset: -2px;
+  }
+
+  /* Метка-выбор (категория и т. п.) */
+  .gn-chip > span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 3px 12px;
+    color: var(--gn-muted);
+    background: var(--gn-surface);
+    border: 1px solid var(--gn-border);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .gn-chip > span:hover {
+    color: var(--gn-text);
+  }
+  .gn-chip > input:checked + span {
+    color: var(--gn-text);
+    font-weight: 600;
+    background: var(--gn-accent-soft);
+    border-color: var(--gn-accent);
+  }
+
+  @media (max-width: 899px) {
+    .gn-seg-item > span {
+      min-height: 44px;
+    }
+    .gn-chip > span {
+      min-height: 36px;
+    }
+  }
+
+  /* Нативный select в виде кнопки со стрелкой */
+  .gn-select {
+    position: relative;
+    display: inline-flex;
+  }
+  .gn-select > select {
+    appearance: none;
+    padding-right: 26px;
+  }
+  .gn-select::after {
+    content: "▾";
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    color: var(--gn-muted);
+    pointer-events: none;
+  }
+
+  /* Таблица данных */
+  .gn-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .gn-table th,
+  .gn-table td {
+    padding: 8px 12px;
+    text-align: left;
+    vertical-align: top;
+    border-top: 1px solid var(--gn-divider);
+  }
+  .gn-table th {
+    font-weight: 600;
+    color: var(--gn-muted);
+    white-space: nowrap;
+  }
+  .gn-table tbody tr {
+    cursor: pointer;
+  }
+  .gn-table tbody tr:hover {
+    background: var(--gn-bg);
+  }
+  .gn-table tbody tr[aria-selected="true"] {
+    background: var(--gn-accent-soft);
+  }
+
+  /* На телефоне все цели касания ≥ 44px */
+  @media (max-width: 899px) {
+    .gn-input,
+    .gn-btn {
+      min-height: 44px;
+    }
+    .gn-btn-sm {
+      min-height: 36px;
+    }
+    .gn-tab {
+      padding: 12px 4px;
+    }
+  }
+}
+
+
+/* ------------------------------------------------------------------
+   Карта (Leaflet): элементы управления — свои, поверх карты;
+   здесь только подписи, атрибуция и тёмная схема.
+   ------------------------------------------------------------------ */
+.gn-map {
+  font: inherit;
+  background: var(--gn-bg);
+}
+.gn-map .leaflet-control-attribution {
+  font-size: 10px;
+  color: var(--gn-muted);
+  background: color-mix(in srgb, var(--gn-surface) 85%, transparent);
+}
+.gn-map .leaflet-control-attribution a {
+  color: var(--gn-link);
+}
+.gn-pin {
+  background: none;
+  border: 0;
+}
+/* Вершины редактора района: перетаскиваются; первая — замыкает контур; середина стороны — добавляет вершину */
+.gn-vertex {
+  box-sizing: border-box;
+  border: 2px solid #1f2328;
+  border-radius: 50%;
+  background: #fff;
+  cursor: move;
+}
+.gn-vertex-first {
+  background: #f5b301;
+  cursor: pointer;
+}
+.gn-vertex-mid {
+  border-width: 1.5px;
+  background: #f5b301;
+  opacity: 0.75;
+  cursor: copy;
+}
+.gn-map-tip.leaflet-tooltip {
+  padding: 2px 6px;
+  font: 600 12px/1.4 var(--font-sans);
+  color: var(--gn-text);
+  background: var(--gn-surface);
+  border: 1px solid var(--gn-border);
+  border-radius: var(--radius-control);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+.gn-map-tip.leaflet-tooltip-top::before {
+  border-top-color: var(--gn-border);
+}
+
+/* Схема OSM в тёмной теме — инвертированная, чтобы не слепила */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gn-tiles-scheme {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+  }
+}
+:root[data-theme="dark"] .gn-tiles-scheme {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
 }

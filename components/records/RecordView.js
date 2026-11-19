@@ -1,0 +1,433 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Panel, Tag } from "@/components/ui/Panel";
+import { DocCover } from "@/components/library/DocCover";
+import { MiniMap, miniLabels } from "@/components/map/MiniMap";
+import { docKey, useLibrary } from "@/lib/library-store";
+import { fill } from "@/lib/i18n/fill";
+import { projectName } from "@/lib/projects";
+import { useProjectAreas, useProjects } from "@/lib/projects-store";
+import { distanceToAreaM, pointInArea } from "@/lib/area";
+import { completeness, distanceM, elementKind, fullDate, localText, recordRocks } from "@/lib/records";
+import { useRecords } from "@/lib/records-store";
+import { memberName } from "@/lib/workspaces";
+import { PhotoThumb, PhotoViewer } from "./Photos";
+import { SketchThumb, SketchViewer } from "./Sketch";
+import { Stereonet } from "./Stereonet";
+
+// Расстояние для подписи: 120 м / 1,4 км
+export function distanceText(m, t, lang) {
+  if (m < 1000) return fill(t.meters, { n: Math.round(m) });
+  const km = (m / 1000).toFixed(1);
+  return fill(t.km, { n: lang === "en" ? km : km.replace(".", ",") });
+}
+
+export { memberName };
+const byDateDesc = (a, b) => b.date.localeCompare(a.date);
+
+// Название проекта записи по id из хранилища проектов
+export function useProjectLabel(tp, t) {
+  const { projects } = useProjects();
+  return (id) => {
+    const p = projects.find((x) => x.id === id);
+    return p ? projectName(p, tp.projectTpl) : t.noProject;
+  };
+}
+
+// «Загрузка…» или «Не найдена», пока запись не нашлась в хранилище
+export function useRecordOrStatus(id, t, lang) {
+  const { records, ready } = useRecords();
+  const r = records.find((x) => x.id === id);
+  if (r) return { r };
+  if (!ready) return { status: <p className="m-0 p-4 text-muted">{t.loading}</p> };
+  return {
+    status: (
+      <div className="p-4">
+        <Panel title={t.notFound}>
+          <p className="m-0 mb-3 text-muted">{t.notFoundText}</p>
+          <Link href={`/${lang}/records`} className="gn-btn hover:no-underline">
+            {t.backToList}
+          </Link>
+        </Panel>
+      </div>
+    ),
+  };
+}
+
+// Хлебные крошки в шапке: «Записи / GN-0143»
+export function RecordCrumb({ id, root }) {
+  return (
+    <>
+      <span className="font-normal text-muted">{root} / </span>
+      {decodeURIComponent(id)}
+    </>
+  );
+}
+
+function Def({ label, children, wide }) {
+  const empty = children == null || children === "" || children === false;
+  return (
+    <div className={wide ? "col-span-full" : ""}>
+      <dt className="text-[12px] text-muted">{label}</dt>
+      <dd className={`m-0 ${empty ? "text-muted" : ""}`}>{empty ? "—" : children}</dd>
+    </div>
+  );
+}
+
+export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib }) {
+  const { records, update } = useRecords();
+  const areas = useProjectAreas();
+  const router = useRouter();
+  const projectLabel = useProjectLabel(tp, t);
+  const [hoverM, setHoverM] = useState(null);
+  const [viewing, setViewing] = useState(null);
+  const [viewingSketch, setViewingSketch] = useState(null);
+  const { r, status } = useRecordOrStatus(id, t, lang);
+  if (!r) return status;
+
+  const f = t.fields;
+  const rocks = recordRocks(r);
+  const txt = (v) => localText(v, lang);
+
+  // Соседи по проекту (для карты и расстояния) и по журналу (для навигации)
+  const sameProject = records.filter((x) => x.project === r.project).sort(byDateDesc);
+  const prevInProject = sameProject.find((x) => x.date < r.date && x.coords);
+  const sorted = [...records].sort(byDateDesc);
+  const idx = sorted.findIndex((x) => x.id === r.id);
+  const newer = sorted[idx - 1];
+  const older = sorted[idx + 1];
+  const done = completeness(r);
+  const area = areas.get(r.project) ?? null;
+  const outsideM = area && r.coords && !pointInArea(area.geometry, r.coords.lat, r.coords.lon) ? distanceToAreaM(area.geometry, r.coords.lat, r.coords.lon) : null;
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-4">
+        <div className="mr-auto min-w-0">
+          <span className="text-muted">
+            <Link href={`/${lang}/records`} className="text-muted">
+              {tr.title}
+            </Link>{" "}
+            /{" "}
+            {r.project ? (
+              <Link href={`/${lang}/projects/${r.project}`} className="text-muted">
+                {projectLabel(r.project)}
+              </Link>
+            ) : (
+              t.noProject
+            )}{" "}
+            /
+          </span>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <h1 className="m-0 text-xl font-semibold">{r.id}</h1>
+            <Tag tone="accent">{types[r.type]}</Tag>
+            {r.draft && <Tag>{t.draftTag}</Tag>}
+            {r.unsynced && <Tag tone="danger">{t.unsyncedTag}</Tag>}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="gn-btn"
+          aria-pressed={Boolean(r.favorite)}
+          onClick={() => update(r.id, { favorite: !r.favorite })}
+        >
+          <span aria-hidden="true" className={r.favorite ? "text-[#d4a72c]" : ""}>
+            {r.favorite ? "★" : "☆"}
+          </span>
+          {r.favorite ? t.unfavorite : t.favorite}
+        </button>
+        <Link href={`/${lang}/records/${r.id}/edit`} className="gn-btn gn-btn-primary hover:no-underline min-[900px]:min-h-8 min-[900px]:py-[5px] min-[900px]:px-3">
+          {t.edit}
+        </Link>
+      </div>
+
+      <div className="flex flex-1 flex-col items-start gap-3 p-4 lg:flex-row">
+        <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
+          <Panel title={`1 · ${t.sections.station}`}>
+            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2 md:grid-cols-4">
+              <Def label={f.date}>{fullDate(r.date)}</Def>
+              <Def label={f.author}>{memberName(r.author, tm)}</Def>
+              <Def label={f.project}>{r.project && projectLabel(r.project)}</Def>
+              <Def label={f.type}>{types[r.type]}</Def>
+              {r.coords ? (
+                <>
+                  <Def label={f.lat}>{r.coords.lat.toFixed(5)}</Def>
+                  <Def label={f.lon}>{r.coords.lon.toFixed(5)}</Def>
+                  <Def label={f.alt}>{r.coords.alt}</Def>
+                  <Def label={f.acc}>{r.coords.acc != null && `±${r.coords.acc}`}</Def>
+                  <Def label={f.datum}>{t.datums[r.datum ?? "wgs84"]}</Def>
+                </>
+              ) : null}
+              {r.trackKm != null && <Def label={f.trackKm}>{r.trackKm}</Def>}
+              <Def label={f.place} wide>
+                {txt(r.place)}
+              </Def>
+            </dl>
+          </Panel>
+
+          <Panel title={`2 · ${t.sections.rock}`}>
+            {r.layers != null && (
+              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2 md:grid-cols-4">
+                <Def label={f.layers}>{r.layers}</Def>
+              </dl>
+            )}
+            {(rocks.length ? rocks : [{ id: "none" }]).map((d, i) => (
+              <dl key={d.id} className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider py-2 md:grid-cols-4">
+                <Def label={rocks.length > 1 ? fill(t.rockN, { n: i + 1 }) : f.rock} wide>
+                  {txt(d.name) && (
+                    <>
+                      <b>{txt(d.name)}</b>
+                      {d.share != null && <span className="text-muted"> · {d.share}%</span>}
+                    </>
+                  )}
+                </Def>
+                <Def label={f.color}>{txt(d.color)}</Def>
+                <Def label={f.grain}>{d.grain && t.grains[d.grain]}</Def>
+                <Def label={f.texture}>{d.texture && t.textures[d.texture]}</Def>
+                <Def label={f.weathering}>{d.weathering && t.weathering[d.weathering]}</Def>
+                <Def label={f.minerals}>{txt(d.minerals)}</Def>
+                <Def label={f.alteration}>{txt(d.alteration)}</Def>
+                <Def label={f.fossils}>{txt(d.fossils)}</Def>
+              </dl>
+            ))}
+          </Panel>
+
+          <Panel title={`3 · ${t.sections.measurements}`}>
+            {r.measurements.length ? (
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
+                <div className="min-w-0 flex-1 overflow-x-auto">
+                  <table className="gn-table">
+                    <thead>
+                      <tr>
+                        {["n", "el", "az", "dip", "quality", "note"].map((c) => (
+                          <th key={c} scope="col">
+                            {t.mCols[c]}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.measurements.map((m, i) => (
+                        <tr key={m.id} className="cursor-default" onMouseEnter={() => setHoverM(m.id)} onMouseLeave={() => setHoverM(null)}>
+                          <td className="text-muted">{i + 1}</td>
+                          <td className="whitespace-nowrap">
+                            <b>{m.el}</b> <span className="text-muted">{t.elements[elementKind(m.el)]}</span>
+                          </td>
+                          <td className="tabular-nums">{m.az == null ? "—" : String(m.az).padStart(3, "0")}</td>
+                          <td className="tabular-nums">{m.dip == null ? "—" : `${m.dip}°`}</td>
+                          <td>{t.qualities[m.quality]}</td>
+                          <td className="text-muted">{m.note || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <figure className="m-0 flex flex-col items-center gap-1 xl:w-[190px]">
+                  <Stereonet measurements={r.measurements} label={t.stereonet} highlight={hoverM} />
+                  <figcaption className="text-center text-[11px] text-muted">{t.stereoHint}</figcaption>
+                </figure>
+              </div>
+            ) : (
+              <p className="m-0 border-t border-divider pt-2 text-muted">{t.noMeasurements}</p>
+            )}
+          </Panel>
+
+          <div className="flex flex-col gap-3 md:flex-row md:items-start">
+            <Panel title={`4 · ${t.sections.samples}`} className="min-w-0 flex-1">
+              {r.samples.length ? (
+                <ul className="m-0 list-none p-0">
+                  {r.samples.map((s) => (
+                    <li key={s.id} className="border-t border-divider py-[7px]">
+                      <b>{s.id}</b> · {t.sampleKinds[s.kind]} · <span className="text-muted">{t.analyses[s.analysis]}</span>
+                      {s.note && <span className="block text-[12px] text-muted">{s.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="m-0 border-t border-divider pt-2 text-muted">{t.noSamples}</p>
+              )}
+            </Panel>
+            <Panel title={t.sections.photos} className="min-w-0 flex-[1.2]">
+              {r.photos.length ? (
+                <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+                  {r.photos.map((ph, i) => (
+                    <li key={ph.id} className="min-w-0">
+                      <button type="button" className="block w-full cursor-zoom-in border-0 bg-transparent p-0 text-left font-[inherit] text-inherit" onClick={() => setViewing(i)}>
+                        <PhotoThumb photo={ph} alt={txt(ph.caption) || `${t.photo} ${i + 1}`} fallback={txt(ph.caption) || i + 1} className="aspect-[4/3]" />
+                        {ph.file && txt(ph.caption) && <span className="mt-1 block truncate text-[12px] text-muted">{txt(ph.caption)}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="m-0 border-t border-divider pt-2 text-muted">{t.noPhotos}</p>
+              )}
+            </Panel>
+          </div>
+
+          <Panel title={`5 · ${t.sections.summary}`}>
+            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2">
+              <Def label={f.unit}>{txt(r.unit)}</Def>
+              <Def label={f.contacts}>{txt(r.contacts)}</Def>
+              <Def label={f.summary} wide>
+                {txt(r.summary) && <span className="whitespace-pre-line">{txt(r.summary)}</span>}
+              </Def>
+            </dl>
+            {r.sketches?.length > 0 && (
+              <>
+                <h3 className="m-0 mt-3 mb-1.5 text-[12px] font-normal text-muted">{t.sketch.title}</h3>
+                <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">
+                  {r.sketches.map((sk, i) => {
+                    const name = sk.title || t.sketch.kinds[sk.kind];
+                    return (
+                      <li key={sk.id} className="min-w-0">
+                        <button type="button" className="block w-full cursor-zoom-in border-0 bg-transparent p-0 text-left font-[inherit] text-inherit" onClick={() => setViewingSketch(i)}>
+                          <SketchThumb sketch={sk} label={name} className="aspect-[4/3]" />
+                          <span className="mt-1 block truncate text-[12px]">
+                            {name}
+                            {sk.title && <span className="text-muted"> · {t.sketch.kinds[sk.kind]}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </Panel>
+
+          {viewingSketch != null && (
+            <SketchViewer
+              sketches={r.sketches}
+              index={viewingSketch}
+              onIndex={setViewingSketch}
+              onClose={() => setViewingSketch(null)}
+              titleOf={(sk) => sk.title || t.sketch.kinds[sk.kind]}
+              fileName={(sk) => `${r.id}-${(sk.title || t.sketch.kinds[sk.kind]).replace(/[\\/:*?"<>|]+/g, "_")}`}
+              t={t}
+            />
+          )}
+
+          {viewing != null && (
+            <PhotoViewer photos={r.photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} captionOf={(p) => txt(p.caption)} t={t} />
+          )}
+
+          <Materials r={r} lang={lang} t={t} tlib={tlib} onDetach={(key) => update(r.id, { docs: r.docs.filter((x) => x !== key) })} />
+        </div>
+
+        <aside className="flex w-full flex-none flex-col gap-3 lg:sticky lg:top-16 lg:w-[280px]">
+          <Panel title={t.position} action={r.coords && <Link href={`/${lang}/map?record=${r.id}`} className="gn-btn gn-btn-sm">{t.openOnMap}</Link>}>
+            {r.coords ? (
+              <MiniMap
+                records={sameProject}
+                project={r.project}
+                area={area}
+                highlight={r.id}
+                height={200}
+                fitKey={r.id}
+                labels={miniLabels(tmap, t.mapAria)}
+                onSelect={(rid) => rid !== r.id && router.push(`/${lang}/records/${rid}`)}
+              />
+            ) : (
+              <div className="gn-placeholder h-[120px]">—</div>
+            )}
+            {outsideM != null && <p className="m-0 mt-2 text-[12px] text-danger">{fill(t.outsideAreaShort, { d: distanceText(outsideM, t, lang) })}</p>}
+            {prevInProject && r.coords && (
+              <p className="m-0 mt-2 text-muted">
+                {/* «Предыдущая в проекте: {id} · {d}» — номер делаем ссылкой */}
+                {t.previous.split("{id}")[0]}
+                <Link href={`/${lang}/records/${prevInProject.id}`}>{prevInProject.id}</Link>
+                {fill(t.previous.split("{id}")[1] ?? "", { d: distanceText(distanceM(prevInProject.coords, r.coords), t, lang) })}
+              </p>
+            )}
+          </Panel>
+
+          <Panel title={t.completeness}>
+            <ul className="m-0 list-none p-0">
+              {[
+                ["station", done.station],
+                ["rock", done.rock],
+                ["measurements", done.measurements],
+                ["samples", done.samples],
+                ["photos", done.photos],
+                ["summary", done.summary],
+              ].map(([k, v]) => (
+                <li key={k} className="flex justify-between border-t border-divider py-[7px]">
+                  <span>{t.sections[k]}</span>
+                  <span className={v ? "text-muted" : "text-danger"}>{typeof v === "number" ? v : v ? t.ready : t.empty}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
+          <Panel title={t.neighbours}>
+            <div className="flex gap-2">
+              {older ? (
+                <Link href={`/${lang}/records/${older.id}`} className="gn-btn flex-1 hover:no-underline" title={t.prev}>
+                  ← {older.id}
+                </Link>
+              ) : (
+                <span className="flex-1" />
+              )}
+              {newer ? (
+                <Link href={`/${lang}/records/${newer.id}`} className="gn-btn flex-1 hover:no-underline" title={t.next}>
+                  {newer.id} →
+                </Link>
+              ) : (
+                <span className="flex-1" />
+              )}
+            </div>
+            {(r.createdAt || r.updatedAt) && (
+              <p className="m-0 mt-2 text-[12px] text-muted">
+                {r.createdAt && `${t.created}: ${fullDate(r.createdAt)}`}
+                {r.createdAt && r.updatedAt && <br />}
+                {r.updatedAt && `${t.updated}: ${fullDate(r.updatedAt)}`}
+              </p>
+            )}
+          </Panel>
+
+          <p className="gn-panel m-0 p-3 text-muted">{t.offlineNote}</p>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+
+// Материалы из библиотеки, прикреплённые к записи (поле docs — id документов)
+function Materials({ r, lang, t, tlib, onDetach }) {
+  const { docs } = useLibrary();
+  const list = (r.docs ?? []).map((k) => docs.find((d) => docKey(d) === k)).filter(Boolean);
+  return (
+    <Panel
+      title={`${t.materials}${list.length ? ` · ${list.length}` : ""}`}
+      action={<Link href={`/${lang}/library`} className="gn-btn gn-btn-sm">{t.openLibrary}</Link>}
+    >
+      {list.length ? (
+        <ul className="m-0 list-none p-0">
+          {list.map((d) => (
+            <li key={docKey(d)} className="flex items-center gap-3 border-t border-divider py-[7px]">
+              <DocCover doc={d} formatLabel={tlib.formats[d.format]} compact className="h-10 w-8 flex-none p-1 [&>span]:text-[9px]" />
+              <span className="min-w-0 flex-1">
+                <Link href={`/${lang}/library/${docKey(d)}`} className="block truncate font-semibold text-text">
+                  {d.title}
+                </Link>
+                <span className="block truncate text-muted">
+                  {d.authors || "—"} · {d.year}
+                </span>
+              </span>
+              <button type="button" className="gn-btn min-h-7 py-0.5" onClick={() => onDetach(docKey(d))}>
+                {t.detach}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 text-muted">{t.materialsEmpty}</p>
+      )}
+    </Panel>
+  );
+}
