@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemberName } from "@/lib/workspace-store";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { FormError } from "@/components/auth/FormError";
@@ -35,7 +36,7 @@ import { PhotoThumb, PhotoViewer, isImage, removePhotoFiles, savePhoto, sizeText
 import { SketchThumb } from "./Sketch";
 import { SketchEditor } from "./SketchEditor";
 import { Stereonet } from "./Stereonet";
-import { distanceText, memberName, useRecordOrStatus } from "./RecordView";
+import { distanceText, useRecordOrStatus } from "./RecordView";
 
 // ---------- Преобразование запись ⇄ поля формы ----------
 
@@ -195,6 +196,7 @@ export function EditRecordForm({ id, ...props }) {
 // ---------- Форма ----------
 
 function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing, onSubmit, onDelete }) {
+  const nameOf = useMemberName(tm);
   const { projects } = useProjects();
   const areas = useProjectAreas();
   const { records } = useRecords();
@@ -427,7 +429,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 <input type="datetime-local" className="gn-input" {...bind("date")} />
               </Field>
               <Field label={fl.author}>
-                <input className="gn-input" value={memberName(v.author, tm)} readOnly />
+                <input className="gn-input" value={nameOf(v.author)} readOnly />
               </Field>
               <Field label={`${fl.project} *`}>
                 <Select value={v.project} onChange={set("project")} invalid={invalid.project}>

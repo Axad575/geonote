@@ -31,10 +31,20 @@
     "errEmail": "Toʻgʻri email kiriting.",
     "errPhone": "Telefon raqamini kiriting, masalan +998 90 123-45-67.",
     "errPassword": "Parolni kiriting.",
-    "errServer": "Avtorizatsiya serveri hali ulanmagan.",
+    "errServer": "Server mavjud emas. Keyinroq urinib koʻring.",
     "asideTitle": "Geolog dala yozuvlari bir joyda",
     "asideText": "Stansiyalar, oʻlchovlar, namunalar va xarita. Internetsiz ishlaydi va tarmoq paydo boʻlganda sinxronlanadi.",
-    "asidePreview": "koʻrinish: nuqtali xarita va yozuv kartochkasi"
+    "asidePreview": "koʻrinish: nuqtali xarita va yozuv kartochkasi",
+    "errFailed": "Kirib boʻlmadi. Qayta urinib koʻring.",
+    "preview": {
+      "aria": "Namuna: kuzatuv nuqtalari va yozuv kartochkasi bilan uchastkaning dala xaritasi",
+      "type": "ochilma",
+      "rock": "ohaktosh, kulrang, mayda donador",
+      "samples": "2 namuna",
+      "photos": "5 foto",
+      "scale": "200 m"
+    },
+    "errCredentials": "Email yoki parol notoʻgʻri."
   },
   "register": {
     "pageTitle": "Roʻyxatdan oʻtish",
@@ -54,7 +64,7 @@
     "errEmail": "Toʻgʻri email kiriting.",
     "errPassword": "Parol: kamida {n} ta belgi, harflar va raqamlar.",
     "errMismatch": "Parollar mos kelmadi.",
-    "errServer": "Roʻyxatdan oʻtish serveri hali ulanmagan.",
+    "errServer": "Server mavjud emas. Keyinroq urinib koʻring.",
     "asideTitle": "Roʻyxatdan oʻtgandan keyin nima boʻladi",
     "steps": [
       {
@@ -69,7 +79,9 @@
         "title": "3 · Birinchi yozuv",
         "text": "Bosh sahifadagi maslahat: bir daqiqada stansiya yarating."
       }
-    ]
+    ],
+    "errFailed": "Akkaunt yaratib boʻlmadi. Qayta urinib koʻring.",
+    "errTaken": "Bu email bilan akkaunt mavjud. Kiring."
   },
   "nav": {
     "main": "Asosiy navigatsiya",
@@ -493,6 +505,7 @@
     "title": "Sozlamalar",
     "save": "Saqlash",
     "saved": "Saqlandi",
+    "close": "Yopish",
     "sections": {
       "profile": "Profil",
       "appearance": "Koʻrinish va til",
@@ -504,8 +517,32 @@
     },
     "profile": {
       "title": "Profil",
-      "changePhoto": "Rasmni oʻzgartirish",
-      "removePhoto": "Oʻchirish",
+      "emailHint": "Emailni qo‘llab-quvvatlash orqali o‘zgartirish mumkin — yangi manzilni tasdiqlash kerak.",
+      "errors": {
+        "nameRequired": "Ism va familiyani kiriting.",
+        "save": "Saqlab bo‘lmadi. Ulanishni tekshirib, qayta urinib ko‘ring."
+      },
+      "photo": {
+        "upload": "Rasm yuklash",
+        "change": "Rasmni o‘zgartirish",
+        "remove": "Rasmni o‘chirish",
+        "hint": "JPG, PNG, WebP yoki HEIC, {mb} MB gacha. Faylni avatar ustiga tashlash mumkin.",
+        "editTitle": "Profil rasmi",
+        "cropHint": "Doiradagi qismni tanlash uchun rasmni suring. Sichqoncha g‘ildiragi, chimdish yoki surgich — masshtab.",
+        "zoom": "Masshtab",
+        "loading": "Rasm ochilmoqda…",
+        "cancel": "Bekor qilish",
+        "save": "Saqlash",
+        "saving": "Saqlanmoqda…",
+        "saved": "Rasm yangilandi",
+        "removed": "Rasm o‘chirildi",
+        "errors": {
+          "notImage": "Bu rasm emas. JPG, PNG, WebP yoki HEIC tanlang.",
+          "tooLarge": "Fayl {mb} MB dan katta — kichikroq rasm tanlang.",
+          "unsupported": "Brauzer bu formatni ocha olmaydi (masalan, Safari’dan tashqarida HEIC). Rasmni JPG sifatida saqlab, qayta urinib ko‘ring.",
+          "save": "Rasmni saqlab bo‘lmadi. Ulanishni tekshirib, qayta urinib ko‘ring."
+        }
+      },
       "name": "Ism va familiya",
       "position": "Lavozim",
       "positionPlaceholder": "Masalan, geolog",
@@ -757,7 +794,7 @@
       "kb": "KB",
       "mb": "MB"
     },
-    "filesHint": "Demo versiyada faqat fayl nomi va hajmi saqlanadi.",
+    "filesHint": "Faylni ochish uchun nomini bosing.",
     "activityTitle": "Oʻzgarishlar jurnali",
     "noActivity": "Hozircha voqealar yoʻq.",
     "events": {
@@ -772,7 +809,9 @@
     "openLibrary": "Kutubxona",
     "wholeProject": "butun loyiha",
     "detachFromProject": "«{name}» ni loyihadan ajratish",
-    "noMaterials": "Hozircha materiallar yoʻq. Kutubxonadagi hujjatni loyihaga yoki uning nuqtalariga biriktiring."
+    "noMaterials": "Hozircha materiallar yoʻq. Kutubxonadagi hujjatni loyihaga yoki uning nuqtalariga biriktiring.",
+    "changeStatus": "Holatini oʻzgartirish",
+    "statusSaved": "Holat oʻzgartirildi"
   },
   "projectForm": {
     "newTitle": "Yangi loyiha",
@@ -1537,5 +1576,322 @@
     "mapPersonal": "shaxsiy · barcha loyihalarda",
     "mapProject": "ishtirokchilar uchun: {name}",
     "areaLabel": "Ish hududi"
+  },
+  "dev": {
+    "badge": "Developer",
+    "env": "Demo maʼlumotlar",
+    "nav": {
+      "label": "Dasturchi konsoli",
+      "overview": "Umumiy koʻrinish",
+      "organizations": "Tashkilotlar",
+      "users": "Foydalanuvchilar",
+      "billing": "Obunalar va toʻlovlar",
+      "system": "Tizim",
+      "audit": "Audit jurnali",
+      "tickets": "Tiketlar",
+      "news": "Yangiliklar",
+      "settings": "Sozlamalar",
+      "logout": "Chiqish",
+      "soon": "tez orada",
+      "projects": "Loyihalar",
+      "maps": "Xaritalar",
+      "library": "Kutubxona"
+    },
+    "signedInAs": "Siz kirdingiz:",
+    "chart": "Grafik",
+    "overview": {
+      "title": "Tizim holati",
+      "orgs": "Tashkilotlar",
+      "users": "Foydalanuvchilar",
+      "records": "Yozuvlar",
+      "storage": "Xotira",
+      "new30": "30 kunda +{n}",
+      "active7": "7 kunda {n} faol",
+      "last7": "7 kunda {n}",
+      "ofTotal": "{n} dan",
+      "newUsers": "Yangi foydalanuvchilar",
+      "days": "{n} k",
+      "recordsPerDay": "Kunlik yozuvlar",
+      "health": "Xizmatlar holati",
+      "more": "Batafsil",
+      "attention": "Eʼtibor talab qiladi",
+      "alerts": {
+        "subscriptionEnds": "Obuna {days} kundan keyin tugaydi · {org}",
+        "smsFailed": "SMS navbati: {count} ta muvaffaqiyatsiz yuborish",
+        "backupOld": "Oxirgi zaxira {hours} soat oldin"
+      }
+    },
+    "serviceStatus": {
+      "ok": "Ishlayapti",
+      "lag": "Kechikish",
+      "down": "Ishlamayapti"
+    },
+    "orgs": {
+      "title": "Tashkilotlar",
+      "search": "Nomi, egasi, ID",
+      "export": "CSV eksport",
+      "create": "+ Tashkilot yaratish",
+      "shown": "Koʻrsatilgan: {n} / {total}",
+      "empty": "Hech narsa topilmadi",
+      "anyPlan": "Barcha tariflar",
+      "anyRegion": "Barcha hududlar",
+      "personal": "Shaxsiy maydon",
+      "actions": "Amallar",
+      "gb": "{n} GB",
+      "tabs": {
+        "all": "Barchasi",
+        "active": "Faol",
+        "trial": "Sinov davri",
+        "suspended": "Toʻxtatilgan",
+        "deleted": "Oʻchirilgan"
+      },
+      "cols": {
+        "org": "Tashkilot",
+        "owner": "Egasi",
+        "plan": "Tarif",
+        "members": "Aʼzolar",
+        "projects": "Loyihalar",
+        "records": "Yozuvlar",
+        "storage": "Xotira",
+        "until": "Obuna muddati",
+        "status": "Holati"
+      },
+      "plans": {
+        "free": "Free",
+        "trial": "Trial",
+        "basic": "Basic",
+        "pro": "Pro"
+      },
+      "statuses": {
+        "active": "Faol",
+        "trial": "Sinov",
+        "suspended": "Toʻxtatilgan",
+        "deleted": "Oʻchirilgan"
+      },
+      "menu": {
+        "suspend": "Toʻxtatish",
+        "resume": "Davom ettirish",
+        "restore": "Tiklash",
+        "remove": "Oʻchirish"
+      },
+      "regions": {
+        "tashkent": "Toshkent",
+        "navoiy": "Navoiy",
+        "jizzakh": "Jizzax",
+        "samarkand": "Samarqand",
+        "karakalpakstan": "Qoraqalpogʻiston",
+        "fergana": "Fargʻona",
+        "bukhara": "Buxoro"
+      }
+    },
+    "users": {
+      "title": "Foydalanuvchilar",
+      "search": "Ism, email, telefon, ID",
+      "export": "CSV eksport",
+      "shown": "Koʻrsatilgan: {n} / {total}",
+      "empty": "Hech narsa topilmadi",
+      "anyOrg": "Barcha tashkilotlar",
+      "anyLogin": "Har qanday kirish usuli",
+      "tabs": {
+        "all": "Barchasi",
+        "active7": "7 kunda faol",
+        "unverified": "Email tasdiqlanmagan",
+        "blocked": "Bloklangan",
+        "developers": "Dasturchilar"
+      },
+      "cols": {
+        "user": "Foydalanuvchi",
+        "org": "Tashkilot",
+        "role": "Rol",
+        "login": "Kirish",
+        "seen": "Oxirgi marta",
+        "status": "Holati"
+      },
+      "roles": {
+        "owner": "Egasi",
+        "admin": "Admin",
+        "member": "Aʼzo",
+        "viewer": "Kuzatuvchi",
+        "developer": "Dasturchi"
+      },
+      "loginMethods": {
+        "email": "Email",
+        "sms": "SMS"
+      },
+      "statuses": {
+        "active": "Faol",
+        "unverified": "Tasdiqlanmagan",
+        "blocked": "Bloklangan"
+      },
+      "card": {
+        "email": "Email",
+        "phone": "Telefon",
+        "orgs": "Tashkilotlar",
+        "registered": "Roʻyxatdan oʻtgan",
+        "records": "Yozuvlar",
+        "projects": "Loyihalar",
+        "tickets": "Tiketlar",
+        "resetPassword": "Parolni tiklash",
+        "endSessions": "Barcha seanslarni yakunlash",
+        "block": "Bloklash",
+        "unblock": "Blokdan chiqarish",
+        "none": "—",
+        "select": "Roʻyxatdan foydalanuvchini tanlang",
+        "resetSent": "Tiklash havolasi yuborildi (demo)",
+        "sessionsEnded": "Seanslar yakunlandi (demo)"
+      }
+    },
+    "system": {
+      "title": "Tizim",
+      "updated": "yangilangan {time}",
+      "refresh": "Yangilash",
+      "metrics": {
+        "p95": "p95",
+        "errors5xx": "5xx xatolar",
+        "loginsPerMin": "daqiqada kirishlar",
+        "failedLogins": "muvaffaqiyatsiz kirishlar",
+        "connections": "ulanishlar",
+        "disk": "disk",
+        "replicaLag": "kechikish",
+        "replicaState": "holat",
+        "memory": "xotira",
+        "queued": "navbatda",
+        "used": "band",
+        "objects": "obyektlar"
+      },
+      "sync": {
+        "title": "Mijozlar sinxronizatsiyasi",
+        "pending": "Yuborilishini kutmoqda",
+        "errors24": "24 soatdagi xatolar",
+        "conflicts24": "24 soatdagi ziddiyatlar"
+      },
+      "backups": {
+        "title": "Zaxira nusxalar",
+        "full": "Oxirgi toʻliq",
+        "wal": "WAL arxivi",
+        "restoreCheck": "Tiklash tekshiruvi"
+      },
+      "errors": {
+        "title": "Xatolar jurnali",
+        "syncTimeout": "oʻzgarishlarni yuborishda timeout",
+        "smsRejected": "shlyuz rad etdi",
+        "thumbFailed": "miniatyura yaratilmadi"
+      }
+    },
+    "soon": {
+      "title": "Boʻlim ishlab chiqilmoqda",
+      "text": "Server qismi bilan birga paydo boʻladi: hozir konsol demo maʼlumotlarda ishlaydi."
+    },
+    "projects": {
+      "title": "Loyihalar",
+      "search": "Nomi, ID, tashkilot, rahbar",
+      "anyOrg": "Barcha tashkilotlar",
+      "shown": "Koʻrsatilgan: {n} / {total}",
+      "empty": "Loyihalar topilmadi",
+      "cols": {
+        "project": "Loyiha",
+        "org": "Tashkilot",
+        "lead": "Rahbar",
+        "status": "Holati",
+        "records": "Yozuvlar",
+        "members": "Aʼzolar",
+        "tasks": "Vazifalar",
+        "updated": "Yangilangan"
+      },
+      "readOnly": "Faqat koʻrish",
+      "author": "Muallif",
+      "data": "Maʼlumotlar",
+      "recordData": "oʻlchov {m} · namuna {s} · foto {ph}",
+      "draft": "qoralama",
+      "task": "Vazifa",
+      "due": "Muddat",
+      "kind": "Turi",
+      "user": "Foydalanuvchi",
+      "role": "Loyihadagi roli",
+      "backToList": "Barcha loyihalar"
+    },
+    "maps": {
+      "title": "Xaritalar",
+      "meta": "nuqtalar: {points} · qatlamlar: {layers} · asoslar: {maps}",
+      "anyProject": "Barcha loyihalar",
+      "mapTitle": "Barcha loyihalar nuqtalari · {n}",
+      "openProject": "Loyihani ochish",
+      "pickHint": "Loyiha va tashkilotni koʻrish uchun nuqtani bosing.",
+      "layersTitle": "Import qilingan qatlamlar · {n}",
+      "mapsTitle": "Oʻz asos xaritalari · {n}",
+      "onMap": "Xaritada koʻrsatish",
+      "actions": "Amallar",
+      "remove": "Oʻchirish",
+      "empty": "Hozircha hech narsa yoʻq",
+      "cols": {
+        "name": "Nomi",
+        "format": "Format",
+        "project": "Loyiha",
+        "author": "Muallif",
+        "objects": "Obyektlar",
+        "date": "Qoʻshilgan",
+        "source": "Manba",
+        "access": "Ruxsat",
+        "zoom": "Masshtablar"
+      }
+    },
+    "library": {
+      "title": "Kutubxona",
+      "tabs": {
+        "review": "Tekshiruvda",
+        "catalog": "Katalog"
+      },
+      "noSuggestions": "Yangi takliflar yoʻq",
+      "suggestedBy": "{name}, {date}",
+      "sources": {
+        "file": "fayl",
+        "link": "havola"
+      },
+      "reject": "Rad etish",
+      "approve": "Eʼlon qilish",
+      "statuses": {
+        "approved": "Eʼlon qilindi",
+        "rejected": "Rad etildi",
+        "published": "Katalogda",
+        "hidden": "Yashirilgan"
+      },
+      "search": "Nomi, muallif, teg",
+      "anyTopic": "Barcha mavzular",
+      "shown": "Koʻrsatilgan: {n} / {total}",
+      "empty": "Hech narsa topilmadi",
+      "actions": "Amallar",
+      "show": "Katalogda koʻrsatish",
+      "hide": "Katalogdan yashirish",
+      "remove": "Oʻchirish",
+      "size": "{n} MB",
+      "cols": {
+        "title": "Hujjat",
+        "section": "Boʻlim",
+        "topic": "Mavzu",
+        "file": "Fayl",
+        "status": "Holati"
+      }
+    },
+    "tickets": {
+      "title": "Tiketlar",
+      "meta": "ochiq: {n}",
+      "tabs": {
+        "open": "Yangi",
+        "in_progress": "Jarayonda",
+        "waiting": "Foydalanuvchini kutmoqda",
+        "closed": "Yopilgan",
+        "all": "Barchasi"
+      },
+      "statuses": {
+        "open": "Yangi",
+        "in_progress": "Jarayonda",
+        "waiting": "Foydalanuvchini kutmoqda",
+        "closed": "Yopilgan"
+      },
+      "search": "Mavzu, raqam, foydalanuvchi",
+      "status": "Holati",
+      "priority": "Muhimlik",
+      "replyPlaceholder": "Foydalanuvchiga javob…"
+    }
   }
 }

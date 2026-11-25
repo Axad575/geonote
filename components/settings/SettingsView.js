@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { PageHeader, Panel, ProgressBar, Tag } from "@/components/ui/Panel";
 import { remember, swapLocale } from "@/components/LanguageSwitcher";
 import { setTheme, useTheme } from "@/components/ThemeToggle";
@@ -10,7 +10,10 @@ import { localeNames, locales } from "@/lib/i18n/config";
 import { fill } from "@/lib/i18n/fill";
 import { IncomingInvitations } from "@/components/workspaces/Invitations";
 import { ME, localText } from "@/lib/records";
-import { useMemberName, useWorkspace } from "@/lib/workspace-store";
+import { useMemberAvatar, useMemberName, useWorkspace } from "@/lib/workspace-store";
+import { Avatar } from "@/components/ui/Avatar";
+import { AvatarEditor } from "@/components/settings/AvatarEditor";
+import { AVATAR_SOURCE_MAX_MB, checkAvatarFile } from "@/lib/avatar";
 import { INVITABLE_ROLES, canManage, workspaceName } from "@/lib/workspaces";
 
 const SECTIONS = ["profile", "appearance", "notifications", "organization", "team", "invites", "plan"];
@@ -23,6 +26,195 @@ function subscribeHash(cb) {
 function useSection() {
   const hash = useSyncExternalStore(subscribeHash, () => location.hash.slice(1), () => "");
   return SECTIONS.includes(hash) ? hash : "profile";
+}
+
+// Фото профиля: выбор файла (кнопкой или перетаскиванием на аватар) → обрезка в
+// диалоге → загрузка. Применяется сразу, без кнопки «Сохранить» формы профиля.
+function ProfilePhoto({ t, closeLabel }) {
+  const { account, ready, setAvatar, removeAvatar } = useWorkspace();
+  const input = useRef(null);
+  const [file, setFile] = useState(null);
+  const [msg, setMsg] = useState(null); // { tone: "ok" | "error", text }
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const has = Boolean(account?.avatar);
+
+  function pick(f) {
+    const err = checkAvatarFile(f);
+    if (err) return setMsg({ tone: "error", text: fill(t.errors[err], { mb: AVATAR_SOURCE_MAX_MB }) });
+    setMsg(null);
+    setFile(f);
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await removeAvatar();
+      setMsg({ tone: "ok", text: t.removed });
+    } catch {
+      setMsg({ tone: "error", text: t.errors.save });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        aria-label={has ? t.change : t.upload}
+        disabled={!ready}
+        onClick={() => input.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          pick(e.dataTransfer.files?.[0]);
+        }}
+        className={`group relative flex-none cursor-pointer rounded-full border-0 bg-transparent p-0 ${over ? "outline-2 outline-offset-2 outline-accent" : ""}`}
+      >
+        <Avatar avatar={account?.avatar} name={account?.name} email={account?.email} size={64} />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
+          </svg>
+        </span>
+      </button>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="gn-btn" disabled={!ready || busy} onClick={() => input.current?.click()}>
+            {has ? t.change : t.upload}
+          </button>
+          {has && (
+            <button type="button" className="gn-btn gn-btn-ghost" disabled={busy} onClick={remove}>
+              {t.remove}
+            </button>
+          )}
+        </div>
+        {msg ? (
+          <span role={msg.tone === "error" ? "alert" : "status"} className={msg.tone === "error" ? "text-danger" : "text-accent"}>
+            {msg.tone === "ok" && "✓ "}
+            {msg.text}
+          </span>
+        ) : (
+          <span className="text-[11px] text-muted">{fill(t.hint, { mb: AVATAR_SOURCE_MAX_MB })}</span>
+        )}
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif"
+        hidden
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = ""; // чтобы тот же файл можно было выбрать снова
+        }}
+      />
+      {file && (
+        <AvatarEditor
+          t={t}
+          file={file}
+          closeLabel={closeLabel}
+          onClose={() => setFile(null)}
+          onSave={async (out) => {
+            await setAvatar(out);
+            setFile(null);
+            setMsg({ tone: "ok", text: t.saved });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const PROFILE_KEYS = ["name", "position", "phone", "bio"];
+const profileOf = (account) => Object.fromEntries(PROFILE_KEYS.map((k) => [k, account?.[k] ?? ""]));
+
+// Поля профиля: заполняются из аккаунта, когда он загрузится (key — форма
+// создаётся заново с новыми значениями). Email только для чтения.
+function ProfileFields({ t }) {
+  const { account, ready } = useWorkspace();
+  return <ProfileForm key={ready ? account?.email ?? "-" : "loading"} t={t} account={account} ready={ready} />;
+}
+
+function ProfileForm({ t, account, ready }) {
+  const p = t.profile;
+  const { updateProfile } = useWorkspace();
+  const initial = profileOf(account);
+  const [v, setV] = useState(initial);
+  const [status, setStatus] = useState(null); // null | "saving" | "saved" | текст ошибки
+  const dirty = PROFILE_KEYS.some((k) => v[k] !== initial[k]);
+  const bind = (k) => ({
+    name: k,
+    value: v[k],
+    disabled: !ready,
+    onChange: (e) => {
+      setV((s) => ({ ...s, [k]: e.target.value }));
+      setStatus(null);
+    },
+  });
+
+  async function submit(e) {
+    e.preventDefault();
+    const patch = Object.fromEntries(PROFILE_KEYS.map((k) => [k, v[k].trim()]));
+    if (!patch.name) return setStatus(p.errors.nameRequired);
+    setStatus("saving");
+    try {
+      await updateProfile(patch);
+      setV(patch);
+      setStatus("saved");
+    } catch {
+      setStatus(p.errors.save);
+    }
+  }
+
+  const error = status && !["saving", "saved"].includes(status) ? status : null;
+  return (
+    <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={p.name}>
+          <input className="gn-input" autoComplete="name" placeholder={p.name} aria-invalid={error === p.errors.nameRequired || undefined} {...bind("name")} />
+        </Field>
+        <Field label={p.position}>
+          <input className="gn-input" placeholder={p.positionPlaceholder} {...bind("position")} />
+        </Field>
+        <Field label={p.email} hint={p.emailHint}>
+          <input className="gn-input text-muted" type="email" name="email" value={account?.email ?? ""} readOnly disabled={!ready} />
+        </Field>
+        <Field label={p.phone}>
+          <input className="gn-input" type="tel" autoComplete="tel" placeholder="+998 90 123-45-67" {...bind("phone")} />
+        </Field>
+      </div>
+      <Field label={p.bio}>
+        <textarea className="gn-input h-[72px] resize-y" placeholder={p.bioPlaceholder} {...bind("bio")} />
+      </Field>
+      <div className="flex items-center gap-3 border-t border-divider pt-3">
+        <button
+          type="submit"
+          disabled={!ready || !dirty || status === "saving"}
+          className="gn-btn gn-btn-primary min-[900px]:min-h-8 min-[900px]:py-[5px] min-[900px]:px-3"
+        >
+          {t.save}
+        </button>
+        {status === "saved" && (
+          <span role="status" className="text-accent">
+            ✓ {t.saved}
+          </span>
+        )}
+        {error && (
+          <span role="alert" className="text-danger">
+            {error}
+          </span>
+        )}
+      </div>
+    </form>
+  );
 }
 
 // Кнопка «Сохранить» с подтверждением рядом
@@ -109,33 +301,10 @@ function ProfileSection({ t }) {
   return (
     <>
       <Panel title={p.title}>
-        <DemoForm>
-          <div className="flex items-center gap-3">
-            <span className="gn-placeholder size-16 flex-none rounded-full" aria-hidden="true" />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="gn-btn">{p.changePhoto}</button>
-              <button type="button" className="gn-btn gn-btn-ghost">{p.removePhoto}</button>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={p.name}>
-              <input className="gn-input" name="name" autoComplete="name" placeholder={p.name} />
-            </Field>
-            <Field label={p.position}>
-              <input className="gn-input" name="position" placeholder={p.positionPlaceholder} />
-            </Field>
-            <Field label={p.email}>
-              <input className="gn-input" name="email" type="email" autoComplete="email" placeholder="name@example.com" />
-            </Field>
-            <Field label={p.phone}>
-              <input className="gn-input" name="phone" type="tel" autoComplete="tel" placeholder="+998 90 123-45-67" />
-            </Field>
-          </div>
-          <Field label={p.bio}>
-            <textarea className="gn-input h-[72px] resize-y" name="bio" placeholder={p.bioPlaceholder} />
-          </Field>
-          <SaveRow t={t} />
-        </DemoForm>
+        <div className="flex flex-col gap-3">
+          <ProfilePhoto t={p.photo} closeLabel={t.close} />
+          <ProfileFields t={t} />
+        </div>
       </Panel>
 
       <Panel title={p.passwordTitle}>
@@ -388,6 +557,7 @@ function TeamSection({ lang, t, tw }) {
   const m = t.team;
   const { current, invite, removeMember, setRole } = useWorkspace();
   const nameOf = useMemberName(m);
+  const avatarOf = useMemberAvatar();
   const manage = canManage(current, ME);
   const [email, setEmail] = useState("");
   const [role, setRoleValue] = useState("member");
@@ -473,7 +643,7 @@ function TeamSection({ lang, t, tw }) {
                   <tr key={x.id}>
                     <td>
                       <span className="flex items-center gap-2">
-                        <span className="gn-placeholder size-7 flex-none rounded-full" aria-hidden="true" />
+                        <Avatar avatar={avatarOf(x.id)} name={label} email={x.email ?? (me ? undefined : x.id)} size={28} />
                         <span>
                           <b>{label}</b>
                           {me && <span className="text-muted"> · {m.you}</span>}

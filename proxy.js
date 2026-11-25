@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { defaultLocale, isLocale, LOCALE_COOKIE } from "@/lib/i18n/config";
 import { isMobileUserAgent, MOBILE_PAGE } from "@/lib/device";
+import { homeFor, ROLES, SESSION_COOKIE, verifySession } from "@/lib/session";
+
+// Страницы, открытые без входа
+const AUTH_PAGES = ["login", "register"];
+const PUBLIC_PAGES = [...AUTH_PAGES, MOBILE_PAGE];
 
 // Выбор языка: сохранённый в cookie → Accept-Language браузера → язык по умолчанию.
 function pickLocale(request) {
@@ -22,7 +27,7 @@ function pickLocale(request) {
   return defaultLocale;
 }
 
-export function proxy(request) {
+export async function proxy(request) {
   const { pathname } = request.nextUrl;
   const segment = pathname.split("/")[1];
 
@@ -41,6 +46,33 @@ export function proxy(request) {
     url.pathname = mobilePath;
     return NextResponse.rewrite(url);
   }
+
+  // 3. Вход и роли. Здесь только быстрая проверка подписанной cookie —
+  //    когда появится API, данные всё равно проверять на сервере.
+  const page = pathname.split("/")[2] ?? "";
+  const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
+  const redirectTo = (path) => {
+    const url = request.nextUrl.clone();
+    url.pathname = path;
+    url.search = "";
+    return NextResponse.redirect(url);
+  };
+
+  if (!session) {
+    if (PUBLIC_PAGES.includes(page)) return;
+    const res = redirectTo(`/${segment}/login`);
+    if (request.cookies.has(SESSION_COOKIE)) res.cookies.delete(SESSION_COOKIE);
+    return res;
+  }
+
+  // Уже вошёл — со страниц входа/регистрации ведём на свою главную
+  if (AUTH_PAGES.includes(page)) return redirectTo(homeFor(session.role, segment));
+
+  // Консоль разработчика — только для роли developer, а разработчик
+  // работает только в консоли (вход «как пользователь» — позже, с журналом аудита)
+  const isDev = session.role === ROLES.developer;
+  if (page === "dev" && !isDev) return redirectTo(`/${segment}`);
+  if (page !== "dev" && page !== MOBILE_PAGE && isDev) return redirectTo(homeFor(session.role, segment));
 }
 
 export const config = {

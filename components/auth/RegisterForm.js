@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { registerAccount } from "@/lib/workspace-store";
+import { signUp } from "@/lib/auth-actions";
+import { resetBoot } from "@/lib/api/client";
 import { PasswordInput } from "./PasswordInput";
 import { FormError } from "./FormError";
 
@@ -36,10 +38,14 @@ export function RegisterForm({ lang, t }) {
     setError("");
     setPending(true);
     try {
-      // TODO: подключить API регистрации. Пока — демо: аккаунт и личное пространство в браузере
-      await new Promise((r) => setTimeout(r, 400));
+      // В режиме сервера аккаунт создаёт geonote-api; в демо — аккаунт и пространство в браузере
+      const res = await signUp({ name, email, password }, lang);
+      if (res.error) return setError(res.error === "taken" ? t.errTaken : res.error === "server" ? t.errServer : t.errFailed);
       registerAccount({ name, email });
-      router.push(`/${lang}`);
+      resetBoot(); // данные прежнего пользователя (режим сервера) больше не нужны
+      router.replace(res.home);
+    } catch {
+      setError(t.errFailed);
     } finally {
       setPending(false);
     }

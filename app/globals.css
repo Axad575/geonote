@@ -24,6 +24,7 @@
   --gn-link: #0969da;
   --gn-danger: #b42318;
   --gn-danger-soft: #fdecea;
+  --gn-warn: #9a6700;
   --gn-stripe: #e6eaef;
   --gn-focus: rgba(22, 101, 52, 0.35);
 
@@ -47,6 +48,7 @@
     --gn-link: #4493f8;
     --gn-danger: #f85149;
     --gn-danger-soft: #2d1214;
+    --gn-warn: #d29922;
     --gn-stripe: #21262d;
     --gn-focus: rgba(46, 160, 67, 0.45);
   }
@@ -67,6 +69,7 @@
   --gn-link: #4493f8;
   --gn-danger: #f85149;
   --gn-danger-soft: #2d1214;
+  --gn-warn: #d29922;
   --gn-stripe: #21262d;
   --gn-focus: rgba(46, 160, 67, 0.45);
 }
@@ -86,6 +89,7 @@
   --color-link: var(--gn-link);
   --color-danger: var(--gn-danger);
   --color-danger-soft: var(--gn-danger-soft);
+  --color-warn: var(--gn-warn);
   --color-stripe: var(--gn-stripe);
 
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

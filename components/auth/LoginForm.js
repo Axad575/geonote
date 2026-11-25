@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { loginAccount } from "@/lib/workspace-store";
+import { signIn } from "@/lib/auth-actions";
+import { resetBoot } from "@/lib/api/client";
 import { PasswordInput } from "./PasswordInput";
 import { FormError } from "./FormError";
 
@@ -30,10 +32,15 @@ export function LoginForm({ lang, t }) {
     setError("");
     setPending(true);
     try {
-      // TODO: подключить API авторизации. Пока — демо: вход с любым паролем
-      await new Promise((r) => setTimeout(r, 400));
+      // В режиме сервера пароль проверяет geonote-api; в демо — вход с любым паролем,
+      // роль (пользователь или разработчик) — по списку разработчиков
+      const res = await signIn(login, password, lang);
+      if (res.error) return setError(res.error === "credentials" ? t.errCredentials : res.error === "server" ? t.errServer : t.errFailed);
       loginAccount(login);
-      router.push(`/${lang}`);
+      resetBoot(); // данные прежнего пользователя (режим сервера) больше не нужны
+      router.replace(res.home);
+    } catch {
+      setError(t.errFailed);
     } finally {
       setPending(false);
     }

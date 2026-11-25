@@ -148,7 +148,7 @@ export function ProjectsView({ lang, t, projectTpl }) {
           ) : view === "kanban" ? (
             <Kanban projects={visible} areas={areas} t={t} name={name} lang={lang} />
           ) : (
-            <Timeline projects={visible} t={t} name={name} />
+            <Timeline projects={visible} t={t} name={name} lang={lang} />
           )}
         </section>
 
@@ -279,7 +279,7 @@ function Kanban({ projects, areas, t, name, lang }) {
   );
 }
 
-function Timeline({ projects, t, name }) {
+function Timeline({ projects, t, name, lang }) {
   const day = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
   const min = Math.min(...projects.map((p) => day(p.start)));
   const max = Math.max(...projects.map((p) => day(p.end)));
@@ -312,17 +312,23 @@ function Timeline({ projects, t, name }) {
             const width = Math.max(pos(day(p.end)) - left, 1);
             return (
               <li key={p.id} className="flex items-center">
-                <span className="w-[120px] flex-none truncate pr-2 font-semibold">{name(p)}</span>
+                <Link href={`/${lang}/projects/${p.id}`} className="w-[120px] flex-none truncate pr-2 font-semibold text-text">
+                  {name(p)}
+                </Link>
                 <div className="relative h-6 flex-1 rounded-[4px] bg-bg">
-                  <div
-                    className={`absolute top-0 h-full overflow-hidden rounded-[4px] ${
+                  {/* Полоса тоже ведёт в проект; для клавиатуры достаточно ссылки-названия */}
+                  <Link
+                    href={`/${lang}/projects/${p.id}`}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className={`absolute top-0 block h-full overflow-hidden rounded-[4px] hover:brightness-110 hover:outline-2 hover:outline-accent ${
                       p.status === "active" ? "bg-accent" : "bg-border"
                     }`}
                     style={{ left: `${left}%`, width: `${width}%` }}
                     title={`${name(p)}: ${dm(p.start)} — ${dm(p.end)}`}
                   >
                     <div className="h-full bg-black/15" style={{ width: `${progress(p)}%` }} />
-                  </div>
+                  </Link>
                 </div>
               </li>
             );

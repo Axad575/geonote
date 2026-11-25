@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# медиафайлы документации (видео) — не храним в репозитории
+/docs/media/

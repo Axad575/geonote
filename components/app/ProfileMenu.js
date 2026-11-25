@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { usePopover } from "@/components/ui/usePopover";
 import { useWorkspace } from "@/lib/workspace-store";
 import { workspaceName } from "@/lib/workspaces";
+import { signOut } from "@/lib/auth-actions";
+import { Avatar } from "@/components/ui/Avatar";
 
 const ICONS = {
   user: "M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z",
@@ -63,15 +65,21 @@ export function ProfileMenu({ lang, t, tw, roles }) {
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`gn-placeholder size-7 cursor-pointer rounded-full border-0 p-0 ${
+        className={`flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 ${
           open ? "outline-2 outline-offset-2 outline-accent" : ""
         }`}
-      />
+      >
+        {account ? (
+          <Avatar avatar={account.avatar} name={account.name} email={account.email} size={28} />
+        ) : (
+          <span className="gn-placeholder size-7 rounded-full" aria-hidden="true" />
+        )}
+      </button>
 
       {open && (
         <div className="gn-panel gn-popover w-[260px] p-1">
           <div className="flex items-center gap-2.5 px-2.5 pt-2 pb-2.5">
-            <span className="gn-placeholder size-9 flex-none rounded-full" aria-hidden="true" />
+            <Avatar avatar={account?.avatar} name={account?.name || t.name} email={account?.email} size={36} />
             <div className="min-w-0">
               <p className="m-0 truncate font-semibold">{account?.name || t.name}</p>
               <p className="m-0 truncate text-muted">{account?.email || t.email}</p>
@@ -107,13 +115,13 @@ export function ProfileMenu({ lang, t, tw, roles }) {
           <div className="gn-menu-sep" />
           <ul className="m-0 list-none p-0">
             <li>
-              {/* TODO: завершить сессию на сервере, когда будет авторизация */}
-              <Link href={`/${lang}/login`} className="gn-menu-item !text-danger" onClick={close}>
+              {/* Выход: сервер удаляет cookie сессии и ведёт на страницу входа */}
+              <button type="button" className="gn-menu-item w-full !text-danger" onClick={() => { close(); signOut(lang); }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none">
                   <path d={ICONS.logout} />
                 </svg>
                 {t.logout}
-              </Link>
+              </button>
             </li>
           </ul>
         </div>

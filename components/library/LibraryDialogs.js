@@ -14,7 +14,7 @@ import { useRecords } from "@/lib/records-store";
 const LANGS = ["ru", "uz", "en"];
 const FORMATS = ["pdf", "map", "table"];
 
-function Modal({ title, closeLabel, onClose, children, footer, width = 640 }) {
+export function Modal({ title, closeLabel, onClose, children, footer, width = 640 }) {
   const box = useRef(null);
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();

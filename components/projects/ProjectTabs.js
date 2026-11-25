@@ -5,15 +5,16 @@ import { useRef, useState } from "react";
 import { DocCover } from "@/components/library/DocCover";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
 import { AREA_COLOR } from "@/lib/area";
+import { deleteFile, openFile, putFile } from "@/lib/file-store";
 import { docKey, useLibrary } from "@/lib/library-store";
 import { useProjects } from "@/lib/projects-store";
 import { useMapLayers } from "@/lib/map-layers-store";
+import { useMemberName } from "@/lib/workspace-store";
 import { Panel, ProgressBar, Tag } from "@/components/ui/Panel";
 import { Segmented } from "@/components/ui/controls";
 import { fill } from "@/lib/i18n/fill";
 import { DEMO_TODAY, dm, dmy, progressOf } from "@/lib/projects";
 import { ME, nowIso } from "@/lib/records";
-import { memberName } from "@/lib/workspaces";
 
 // Вкладки страницы проекта: Задачи, Карта, Файлы, Активность.
 // Изменения (задачи, файлы) передаются наверх через onChange → хранилище проектов.
@@ -41,6 +42,7 @@ function Empty({ children }) {
 // ---------- Обзор: ближайшие задачи ----------
 
 export function UpcomingTasks({ p, lang, t, tp, tm, onShowAll }) {
+  const nameOf = useMemberName(tm);
   const open = (p.taskList ?? []).filter((x) => x.status !== "done").sort(byDue);
   return (
     <Panel
@@ -61,7 +63,7 @@ export function UpcomingTasks({ p, lang, t, tp, tm, onShowAll }) {
           {open.slice(0, 3).map((task) => (
             <li key={task.id} className="flex gap-3 border-t border-divider py-[7px]">
               <span className="min-w-0 flex-1 truncate">{taskTitle(task, lang)}</span>
-              <span className="text-muted">{memberName(task.assignee, tm)}</span>
+              <span className="text-muted">{nameOf(task.assignee)}</span>
               <span className={isOverdue(task) ? "text-danger" : "text-muted"}>{dm(task.due)}</span>
             </li>
           ))}
@@ -76,6 +78,7 @@ export function UpcomingTasks({ p, lang, t, tp, tm, onShowAll }) {
 // ---------- Задачи ----------
 
 export function TasksTab({ p, lang, t, tm, onChange }) {
+  const nameOf = useMemberName(tm);
   const [filter, setFilter] = useState("open");
   const [title, setTitle] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -127,7 +130,7 @@ export function TasksTab({ p, lang, t, tm, onChange }) {
               <option value="">{t.noAssignee}</option>
               {p.members.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {memberName(m.id, tm)}
+                  {nameOf(m.id)}
                 </option>
               ))}
             </select>
@@ -171,7 +174,7 @@ export function TasksTab({ p, lang, t, tm, onChange }) {
                       {isOverdue(task) && <Tag tone="danger">{t.overdueTag}</Tag>}
                       <span className="inline-flex items-center gap-1.5">
                         {task.assignee && <Avatar size={16} />}
-                        {task.assignee ? memberName(task.assignee, tm) : t.noAssignee}
+                        {task.assignee ? nameOf(task.assignee) : t.noAssignee}
                       </span>
                       {task.due && (
                         <span className={isOverdue(task) ? "text-danger" : ""}>{fill(t.dueOn, { date: dmy(task.due) })}</span>
@@ -260,20 +263,39 @@ function fileSize(kb, t, lang) {
 }
 
 export function FilesTab({ p, records, lang, t, tm, tlib, onChange }) {
+  const nameOf = useMemberName(tm);
   const input = useRef(null);
   const files = p.files ?? [];
 
-  function upload(e) {
-    const picked = [...e.target.files].map((f, i) => ({
-      id: `${p.id}-f${Date.now().toString(36)}${i}`,
-      name: f.name,
-      kind: KIND_BY_EXT[f.name.split(".").pop().toLowerCase()] ?? "other",
-      sizeKb: f.size / 1024,
-      author: ME,
-      at: nowIso(),
-    }));
-    if (picked.length) onChange([...picked, ...files]);
+  // Содержимое — в хранилище файлов (сервер или IndexedDB), в проекте — описание.
+  // stored: true — файл можно открыть (у демо-файлов содержимого нет)
+  const [busy, setBusy] = useState(false);
+  async function upload(e) {
+    const list = [...e.target.files];
     e.target.value = "";
+    if (!list.length) return;
+    setBusy(true);
+    try {
+      const picked = [];
+      for (const [i, f] of list.entries()) {
+        const id = `${p.id}-f${Date.now().toString(36)}${i}`;
+        await putFile(id, f);
+        picked.push({
+          id,
+          name: f.name,
+          kind: KIND_BY_EXT[f.name.split(".").pop().toLowerCase()] ?? "other",
+          sizeKb: f.size / 1024,
+          author: ME,
+          at: nowIso(),
+          stored: true,
+        });
+      }
+      onChange([...picked, ...files]);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const sorted = [...files].sort((a, b) => b.at.localeCompare(a.at));
@@ -284,7 +306,7 @@ export function FilesTab({ p, records, lang, t, tm, tlib, onChange }) {
       <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
         <h2 className="m-0 flex-1 text-[13px] font-semibold">{fill(t.filesTitle, { n: files.length })}</h2>
         <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} onChange={upload} />
-        <button type="button" className="gn-btn" onClick={() => input.current?.click()}>
+        <button type="button" className="gn-btn" disabled={busy} onClick={() => input.current?.click()}>
           {t.upload}
         </button>
       </div>
@@ -311,18 +333,27 @@ export function FilesTab({ p, records, lang, t, tm, tlib, onChange }) {
                   <td>
                     <span className="flex items-center gap-2">
                       <span className="gn-tag w-[78px] text-center">{t.fileKinds[f.kind] ?? t.fileKinds.other}</span>
-                      <span className="break-all">{f.name}</span>
+                      {f.stored ? (
+                        <button type="button" className="cursor-pointer break-all border-0 bg-transparent p-0 text-left text-link hover:underline" onClick={() => openFile(f.id)}>
+                          {f.name}
+                        </button>
+                      ) : (
+                        <span className="break-all">{f.name}</span>
+                      )}
                     </span>
                   </td>
                   <td className="whitespace-nowrap text-muted">{fileSize(f.sizeKb, t, lang)}</td>
-                  <td className="whitespace-nowrap">{memberName(f.author, tm)}</td>
+                  <td className="whitespace-nowrap">{nameOf(f.author)}</td>
                   <td className="whitespace-nowrap text-muted">{dateTime(f.at)}</td>
                   <td className="w-10 py-1 text-right">
                     <button
                       type="button"
                       className="gn-btn gn-btn-ghost w-8 px-0 min-[900px]:min-h-7"
                       aria-label={fill(t.deleteFile, { name: f.name })}
-                      onClick={() => onChange(files.filter((x) => x.id !== f.id))}
+                      onClick={() => {
+                        if (f.stored) deleteFile(f.id).catch(() => {});
+                        onChange(files.filter((x) => x.id !== f.id));
+                      }}
                     >
                       ×
                     </button>
@@ -403,7 +434,7 @@ function ProjectMaterials({ p, records, lang, t, tlib }) {
 // ---------- Активность ----------
 
 // Журнал собирается из данных проекта: участники, записи, задачи, файлы, статус
-function buildActivity(p, records, lang, t, tp, tm, types) {
+function buildActivity(p, records, lang, t, tp, nameOf, types) {
   const e = t.events;
   const lead = p.members.find((m) => m.role === "lead")?.id ?? null;
   const firstFile = (p.files ?? []).map((f) => f.at.slice(0, 10)).sort()[0];
@@ -414,7 +445,7 @@ function buildActivity(p, records, lang, t, tp, tm, types) {
     { id: "created", at: createdAt, who: lead, text: e.created },
     ...p.members
       .filter((m) => m.id !== lead)
-      .map((m) => ({ id: `m${m.id}`, at: createdAt, who: lead, text: fill(e.member, { who: memberName(m.id, tm) }) })),
+      .map((m) => ({ id: `m${m.id}`, at: createdAt, who: lead, text: fill(e.member, { who: nameOf(m.id) }) })),
     ...records.map((r, i) => ({ id: r.id, at: r.date, who: r.author ?? nth(i + 1), text: fill(e.record, { id: r.id, type: types[r.type] }) })),
     ...(p.taskList ?? [])
       .filter((x) => x.status === "done" && x.doneAt)
@@ -434,7 +465,8 @@ function buildActivity(p, records, lang, t, tp, tm, types) {
 }
 
 export function ActivityTab({ p, records, lang, t, tp, tm, types }) {
-  const events = buildActivity(p, records, lang, t, tp, tm, types);
+  const nameOf = useMemberName(tm);
+  const events = buildActivity(p, records, lang, t, tp, nameOf, types);
   if (!events.length) return <Empty>{t.noActivity}</Empty>;
 
   // Группируем по дням
@@ -458,7 +490,7 @@ export function ActivityTab({ p, records, lang, t, tp, tm, types }) {
                   {ev.text}
                   <br />
                   <span className="text-[12px] text-muted">
-                    {memberName(ev.who, tm)} · {ev.at.slice(11, 16)}
+                    {nameOf(ev.who)} · {ev.at.slice(11, 16)}
                   </span>
                 </span>
               </li>

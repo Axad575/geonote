@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemberName } from "@/lib/workspace-store";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Panel, Tag } from "@/components/ui/Panel";
@@ -78,6 +79,7 @@ function Def({ label, children, wide }) {
 }
 
 export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib }) {
+  const nameOf = useMemberName(tm);
   const { records, update } = useRecords();
   const areas = useProjectAreas();
   const router = useRouter();
@@ -149,7 +151,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib }) {
           <Panel title={`1 · ${t.sections.station}`}>
             <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2 md:grid-cols-4">
               <Def label={f.date}>{fullDate(r.date)}</Def>
-              <Def label={f.author}>{memberName(r.author, tm)}</Def>
+              <Def label={f.author}>{nameOf(r.author)}</Def>
               <Def label={f.project}>{r.project && projectLabel(r.project)}</Def>
               <Def label={f.type}>{types[r.type]}</Def>
               {r.coords ? (

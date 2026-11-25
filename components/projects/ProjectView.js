@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
 import { useState } from "react";
 import { Panel, Tag } from "@/components/ui/Panel";
+import { ProjectStatus } from "./ProjectStatus";
 import { ActivityTab, FilesTab, MapTab, TasksTab, UpcomingTasks } from "./ProjectTabs";
 import { Tabs } from "@/components/ui/controls";
 import { fill } from "@/lib/i18n/fill";
@@ -13,7 +14,6 @@ import { useProjectAreas, useProjects } from "@/lib/projects-store";
 import { localText, shortDate } from "@/lib/records";
 import { useRecords } from "@/lib/records-store";
 import { useMemberName, useWorkspace } from "@/lib/workspace-store";
-import { memberName } from "@/lib/workspaces";
 
 export const PRIORITY_TONE = { critical: "danger", high: "accent" };
 const TABS = ["overview", "records", "map", "tasks", "files", "activity", "members"];
@@ -55,6 +55,7 @@ export function useProjectOrStatus(id, t, lang) {
 }
 
 export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib }) {
+  const nameOf = useMemberName(tm);
   const { records: allRecords } = useRecords();
   const router = useRouter();
   // ?tab=tasks — открыть нужную вкладку (ссылки из поиска)
@@ -80,7 +81,7 @@ export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib }) {
       <div className="px-4 pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="m-0 text-xl font-semibold">{name}</h1>
-          <Tag tone={p.status === "active" ? "accent" : undefined}>{tp.statuses[p.status]}</Tag>
+          <ProjectStatus p={p} tp={tp} t={t} />
           <Tag tone={PRIORITY_TONE[p.priority]}>{tp.priorities[p.priority]}</Tag>
           <span className="flex-1" />
           <Link href={`/${lang}/projects/${p.id}/edit`} className="gn-btn hover:no-underline">
@@ -167,7 +168,7 @@ export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib }) {
               </Fact>
               <Fact label={t.category}>{tp.categories[p.category] ?? "—"}</Fact>
               <Fact label={t.budget}>{p.budget ? fill(t.budgetValue, { n: money(p.budget) }) : <span className="text-muted">{t.noBudget}</span>}</Fact>
-              <Fact label={t.lead}>{leadName(p.members, tm) ?? "—"}</Fact>
+              <Fact label={t.lead}>{leadName(p.members, nameOf) ?? "—"}</Fact>
               <Fact label={tm.member}>{p.members.length}</Fact>
             </dl>
           </Panel>
@@ -198,9 +199,9 @@ export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib }) {
   );
 }
 
-function leadName(members, tm) {
+function leadName(members, nameOf) {
   const lead = members.find((m) => m.role === "lead");
-  return lead ? memberName(lead.id, tm) : null;
+  return lead ? nameOf(lead.id) : null;
 }
 
 function Fact({ label, children }) {

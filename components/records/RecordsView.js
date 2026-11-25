@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemberName } from "@/lib/workspace-store";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/ui/Panel";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
@@ -11,7 +12,7 @@ import { useProjectAreas } from "@/lib/projects-store";
 import { ME, coordsText, localText, measurementText, rockText, shortDate } from "@/lib/records";
 import { useRecords } from "@/lib/records-store";
 import { PhotoThumb } from "./Photos";
-import { memberName, useProjectLabel } from "./RecordView";
+import { useProjectLabel } from "./RecordView";
 
 const TAB_FILTERS = {
   all: () => true,
@@ -144,6 +145,7 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap }) {
 }
 
 function RecordsTable({ rows, selected, onSelect, outside, t, types, lang, tm }) {
+  const nameOf = useMemberName(tm);
   return (
     <div className="overflow-x-auto">
       <table className="gn-table min-w-[860px]">
@@ -182,7 +184,7 @@ function RecordsTable({ rows, selected, onSelect, outside, t, types, lang, tm })
               <td className="tabular-nums">{r.measurements.length}</td>
               <td className="tabular-nums">{r.samples.length}</td>
               <td className="tabular-nums">{r.photos.length}</td>
-              <td className="whitespace-nowrap text-muted">{memberName(r.author, tm)}</td>
+              <td className="whitespace-nowrap text-muted">{nameOf(r.author)}</td>
             </tr>
           ))}
         </tbody>

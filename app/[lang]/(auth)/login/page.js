@@ -1,5 +1,6 @@
 import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { FieldMapPreview } from "@/components/auth/FieldMapPreview";
 import { getDictionary, getLocale } from "../../dictionaries";
 
 export async function generateMetadata() {
@@ -22,7 +23,7 @@ export default async function LoginPage() {
             {t.asideTitle}
           </h2>
           <p className="m-0 max-w-[440px] text-[15px] text-muted">{t.asideText}</p>
-          <div className="gn-placeholder mt-6 h-[260px] max-w-[520px]">{t.asidePreview}</div>
+          <FieldMapPreview t={t.preview} />
         </>
       }
     >
