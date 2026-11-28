@@ -8,6 +8,7 @@ import { Panel, Tag } from "@/components/ui/Panel";
 import { ProjectStatus } from "./ProjectStatus";
 import { ActivityTab, FilesTab, MapTab, TasksTab, UpcomingTasks } from "./ProjectTabs";
 import { Tabs } from "@/components/ui/controls";
+import { ExportDialog } from "@/components/export/ExportDialog";
 import { fill } from "@/lib/i18n/fill";
 import { dmy, projectDescription, projectName, taskCounts } from "@/lib/projects";
 import { useProjectAreas, useProjects } from "@/lib/projects-store";
@@ -54,13 +55,14 @@ export function useProjectOrStatus(id, t, lang) {
   };
 }
 
-export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib }) {
+export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib, tx }) {
   const nameOf = useMemberName(tm);
   const { records: allRecords } = useRecords();
   const router = useRouter();
   // ?tab=tasks — открыть нужную вкладку (ссылки из поиска)
   const params = useSearchParams();
   const [tab, setTab] = useState(() => (TABS.includes(params.get("tab")) ? params.get("tab") : "overview"));
+  const [exporting, setExporting] = useState(false);
   const { update } = useProjects();
   const areas = useProjectAreas();
   const { p, status } = useProjectOrStatus(id, t, lang);
@@ -87,9 +89,25 @@ export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib }) {
           <Link href={`/${lang}/projects/${p.id}/edit`} className="gn-btn hover:no-underline">
             {t.edit}
           </Link>
-          <button type="button" className="gn-btn">
+          <button type="button" className="gn-btn" onClick={() => setExporting(true)}>
             {t.export} <span aria-hidden="true">▾</span>
           </button>
+          {exporting && (
+            <ExportDialog
+              kind="project"
+              lang={lang}
+              tx={tx}
+              target={p}
+              records={own}
+              area={area}
+              ctx={{ types, nameOf, projectLabel: () => name }}
+              title={name}
+              subtitle={[tp.categories[p.category], `${p.start ?? "—"} — ${p.end ?? "—"}`].join(" · ")}
+              name={name}
+              raw={{ project: p, area, records: own }}
+              onClose={() => setExporting(false)}
+            />
+          )}
           <Link
             href={`/${lang}/records/new?project=${p.id}`}
             className="gn-btn gn-btn-primary hover:no-underline min-[900px]:min-h-8 min-[900px]:py-[5px] min-[900px]:px-2.5"

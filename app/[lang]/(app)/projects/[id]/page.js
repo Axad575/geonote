@@ -45,6 +45,7 @@ export default async function ProjectPage({ params }) {
             types={dict.home.recordTypesShort}
             tmap={dict.map}
             tlib={dict.library}
+            tx={dict.export}
           />
         ))}
       </Suspense>

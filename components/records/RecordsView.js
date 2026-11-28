@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/Panel";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
 import { FilterSelect, SearchInput, Segmented, Tabs } from "@/components/ui/controls";
 import { recordOutsideArea } from "@/lib/area";
+import { ExportDialog } from "@/components/export/ExportDialog";
 import { fill } from "@/lib/i18n/fill";
 import { useProjectAreas } from "@/lib/projects-store";
 import { ME, coordsText, localText, measurementText, rockText, shortDate } from "@/lib/records";
@@ -24,7 +25,9 @@ const TAB_FILTERS = {
 
 // t — словарь records, tr — словарь record, types — названия типов,
 // tp — словарь projects + projectTpl, tm — словарь команды (имена участников)
-export function RecordsView({ lang, t, tr, types, tp, tm, tmap }) {
+export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
+  const nameOf = useMemberName(tm);
+  const [exporting, setExporting] = useState(false);
   const { records: all } = useRecords();
   const records = useMemo(() => [...all].sort((a, b) => b.date.localeCompare(a.date)), [all]);
   const projectName = useProjectLabel(tp, tr);
@@ -68,15 +71,9 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap }) {
           actions={
             <>
               <button type="button" className="gn-btn">{t.import}</button>
-              <FilterSelect
-                label={t.export}
-                value=""
-                onChange={() => {}}
-                options={[
-                  { value: "", label: t.export },
-                  ...["CSV", "KML", "GPX", "PDF"].map((f) => ({ value: f, label: f })),
-                ]}
-              />
+              <button type="button" className="gn-btn" onClick={() => setExporting(true)} disabled={visible.length === 0}>
+                {t.export} <span aria-hidden="true">▾</span>
+              </button>
               <Link
                 href={`/${lang}/records/new`}
                 className="gn-btn gn-btn-primary hover:no-underline min-[900px]:min-h-8 min-[900px]:py-[5px] min-[900px]:px-2.5"
@@ -86,6 +83,18 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap }) {
             </>
           }
         />
+        {exporting && (
+          <ExportDialog
+            kind="records"
+            lang={lang}
+            tx={tx}
+            records={visible}
+            ctx={{ types, nameOf, projectLabel: projectName }}
+            name={`geonote-records-${visible.length}`}
+            raw={{ records: visible }}
+            onClose={() => setExporting(false)}
+          />
+        )}
         <Tabs
           label={t.title}
           value={tab}

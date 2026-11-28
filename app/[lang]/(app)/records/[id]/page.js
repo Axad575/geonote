@@ -44,6 +44,7 @@ export default async function RecordPage({ params }) {
             tm={dict.settings.team}
             tmap={dict.map}
             tlib={dict.library}
+            tx={dict.export}
           />
         ))}
       </Suspense>

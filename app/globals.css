@@ -549,3 +549,154 @@
 :root[data-theme="dark"] .gn-tiles-scheme {
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
 }
+
+/* ------------------------------------------------------------------
+   Печатные документы (components/export): всегда светлые цвета,
+   лист по ISO 216, поля по ISO 5457, титульный блок по ISO 7200.
+   ------------------------------------------------------------------ */
+.gn-print,
+.gn-print-preview {
+  --gn-bg: #f6f8fa;
+  --gn-surface: #ffffff;
+  --gn-border: #d0d7de;
+  --gn-divider: #eaeef2;
+  --gn-text: #1f2328;
+  --gn-muted: #57606a;
+  --gn-accent: #166534;
+  --gn-accent-hover: #14532d;
+  --gn-accent-soft: #e3f1e6;
+  --gn-link: #0969da;
+  --gn-danger: #b42318;
+  --gn-stripe: #e6eaef;
+  color: var(--gn-text);
+  color-scheme: light;
+}
+.gn-print {
+  background: #e9ecef;
+}
+.gn-print-preview {
+  background: #fff;
+  border-radius: var(--radius-control);
+  padding: 8px;
+  font-size: 9px;
+}
+.gn-print *,
+.gn-print-preview * {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.gn-sheet {
+  box-sizing: border-box;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08);
+  font-size: 9.5pt;
+  line-height: 1.4;
+}
+.gn-sheet h2 {
+  margin: 6mm 0 2mm;
+  padding-bottom: 1mm;
+  border-bottom: 0.75pt solid #1f2328;
+  font-size: 11pt;
+  font-weight: 600;
+  break-after: avoid;
+}
+.gn-sheet h3 {
+  margin: 4mm 0 1.5mm;
+  font-size: 10pt;
+  font-weight: 600;
+  break-after: avoid;
+}
+.gn-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+}
+.gn-sheet th,
+.gn-sheet td {
+  border: 0.5pt solid #8c959f;
+  padding: 1mm 1.6mm;
+  text-align: left;
+  vertical-align: top;
+}
+.gn-sheet thead th {
+  background: #f0f3f6;
+  font-weight: 600;
+}
+.gn-sheet thead {
+  display: table-header-group;
+}
+.gn-sheet tr,
+.gn-avoid,
+.gn-sheet figure {
+  break-inside: avoid;
+}
+.gn-kv th {
+  width: 34%;
+  background: #f6f8fa;
+  font-weight: 500;
+  color: #57606a;
+}
+.gn-sign td {
+  height: 9mm;
+}
+.gn-sign th[scope="row"] {
+  width: 20%;
+}
+.gn-page-break {
+  break-before: page;
+}
+.gn-tb,
+.gn-print-preview .gn-tb {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1.2pt solid #1f2328;
+  table-layout: fixed;
+}
+.gn-tb td {
+  border: 0.6pt solid #1f2328;
+  padding: 1.2mm 1.8mm;
+  vertical-align: top;
+}
+.gn-print-preview .gn-tb td {
+  padding: 3px 5px;
+}
+.gn-tb-label {
+  display: block;
+  font-size: 6.5pt;
+  line-height: 1.2;
+  color: #57606a;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.gn-print-preview .gn-tb-label {
+  font-size: 7px;
+}
+.gn-tb-value {
+  display: block;
+  min-height: 1.3em;
+  word-break: break-word;
+}
+.gn-tb-brand {
+  background: #f6f8fa;
+}
+@media print {
+  html,
+  body,
+  .gn-print {
+    background: #fff !important;
+  }
+  .gn-print-toolbar {
+    display: none !important;
+  }
+  .gn-print > div {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .gn-sheet {
+    width: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    box-shadow: none;
+  }
+}

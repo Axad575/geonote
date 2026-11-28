@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Panel, Tag } from "@/components/ui/Panel";
 import { DocCover } from "@/components/library/DocCover";
+import { ExportDialog } from "@/components/export/ExportDialog";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
 import { docKey, useLibrary } from "@/lib/library-store";
 import { fill } from "@/lib/i18n/fill";
@@ -78,7 +79,7 @@ function Def({ label, children, wide }) {
   );
 }
 
-export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib }) {
+export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
   const nameOf = useMemberName(tm);
   const { records, update } = useRecords();
   const areas = useProjectAreas();
@@ -87,6 +88,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib }) {
   const [hoverM, setHoverM] = useState(null);
   const [viewing, setViewing] = useState(null);
   const [viewingSketch, setViewingSketch] = useState(null);
+  const [exporting, setExporting] = useState(false);
   const { r, status } = useRecordOrStatus(id, t, lang);
   if (!r) return status;
 
@@ -141,6 +143,25 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib }) {
           </span>
           {r.favorite ? t.unfavorite : t.favorite}
         </button>
+        <button type="button" className="gn-btn" onClick={() => setExporting(true)}>
+          {tx.button} <span aria-hidden="true">▾</span>
+        </button>
+        {exporting && (
+          <ExportDialog
+            kind="record"
+            lang={lang}
+            tx={tx}
+            target={r}
+            records={[r]}
+            area={area}
+            ctx={{ types, nameOf, projectLabel }}
+            title={`${r.id} · ${types[r.type]}`}
+            subtitle={[r.project && projectLabel(r.project), fullDate(r.date)].filter(Boolean).join(" · ")}
+            name={r.id}
+            raw={{ records: [r] }}
+            onClose={() => setExporting(false)}
+          />
+        )}
         <Link href={`/${lang}/records/${r.id}/edit`} className="gn-btn gn-btn-primary hover:no-underline min-[900px]:min-h-8 min-[900px]:py-[5px] min-[900px]:px-3">
           {t.edit}
         </Link>

@@ -21,7 +21,8 @@ export default async function RecordsPage() {
         types={dict.home.recordTypesShort}
         tp={{ ...dict.projects, projectTpl: dict.home.projectName }}
         tm={dict.settings.team}
-          tmap={dict.map}
+        tmap={dict.map}
+        tx={dict.export}
       />
     </>
   );
