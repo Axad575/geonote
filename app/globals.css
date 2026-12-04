@@ -703,3 +703,323 @@
     box-shadow: none;
   }
 }
+
+/* ------------------------------------------------------------------
+   Telegram Mini App (app/[lang]/(tma)) — экран телефона: шрифт 15 px,
+   цели касания не меньше 44 px, карточки со скруглением 14 px.
+   Цвета — те же токены; внутри Telegram их значения подставляет
+   components/tma/TmaProvider.js из themeParams.
+   ------------------------------------------------------------------ */
+@layer components {
+  .tma {
+    font-size: 15px;
+    line-height: 1.4;
+    background: var(--gn-bg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tma a:hover {
+    text-decoration: none;
+  }
+  .tma-ic {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tma-ic--s {
+    width: 18px;
+    height: 18px;
+  }
+  .tma-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px 20px;
+    min-width: 0;
+  }
+  .tma-card {
+    background: var(--gn-surface);
+    border: 1px solid var(--gn-border);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .tma-card--list {
+    padding: 0;
+    overflow: hidden;
+  }
+  .tma-h2 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gn-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .tma-li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 11px 14px;
+    color: var(--gn-text);
+    border-top: 1px solid var(--gn-divider);
+  }
+  .tma-li:first-child {
+    border-top: 0;
+  }
+  a.tma-li:active,
+  button.tma-li:active {
+    background: var(--gn-divider);
+  }
+  .tma-tb {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: #fff;
+  }
+  .tma-btn {
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--gn-border);
+    background: var(--gn-surface);
+    color: var(--gn-text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tma-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .tma-btn--primary {
+    background: var(--gn-accent);
+    border-color: var(--gn-accent);
+    color: var(--gn-on-accent);
+  }
+  .tma-btn--soft {
+    background: var(--gn-accent-soft);
+    border-color: transparent;
+    color: var(--gn-accent);
+  }
+  :root[data-theme="dark"] .tma-btn--soft {
+    color: #3fb950;
+  }
+  .tma-input {
+    min-height: 44px;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--gn-border);
+    background: var(--gn-surface);
+    color: var(--gn-text);
+    font: inherit;
+    padding: 10px 12px;
+  }
+  .tma-input:focus {
+    outline: none;
+    border-color: var(--gn-accent);
+    box-shadow: 0 0 0 3px var(--gn-focus);
+  }
+  textarea.tma-input {
+    resize: vertical;
+    display: block;
+  }
+  /* Поле внутри строки списка: без рамки, значение справа */
+  .tma-inline {
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--gn-text);
+    text-align: right;
+    min-height: 40px;
+    min-width: 0;
+    flex: 1;
+  }
+  .tma-inline:focus {
+    outline: none;
+  }
+  .tma-chip {
+    min-height: 36px;
+    border-radius: 99px;
+    border: 1px solid var(--gn-border);
+    background: var(--gn-surface);
+    color: var(--gn-text);
+    font: inherit;
+    font-size: 14px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex: none;
+    cursor: pointer;
+  }
+  .tma-chip[aria-pressed="true"],
+  .tma-chip--on {
+    background: var(--gn-text);
+    color: var(--gn-bg);
+    border-color: var(--gn-text);
+  }
+  select.tma-chip {
+    appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357606a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 16px;
+  }
+  .tma-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 99px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex: none;
+  }
+  .tma-pill--ok {
+    background: var(--gn-accent-soft);
+    color: var(--gn-accent);
+  }
+  .tma-pill--warn {
+    background: color-mix(in srgb, var(--gn-warn) 16%, var(--gn-surface));
+    color: var(--gn-warn);
+  }
+  .tma-pill--danger {
+    background: var(--gn-danger-soft);
+    color: var(--gn-danger);
+  }
+  .tma-pill--neutral {
+    background: var(--gn-divider);
+    color: var(--gn-muted);
+  }
+  :root[data-theme="dark"] .tma-pill--ok {
+    color: #3fb950;
+  }
+  .tma-seg {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--gn-divider);
+  }
+  .tma-seg button {
+    flex: 1;
+    min-height: 38px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gn-muted);
+    padding: 0 6px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tma-seg button[aria-pressed="true"] {
+    background: var(--gn-surface);
+    color: var(--gn-text);
+    box-shadow: 0 1px 2px rgba(31, 35, 40, 0.08), 0 2px 8px rgba(31, 35, 40, 0.06);
+  }
+  .tma-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    background: color-mix(in srgb, var(--gn-warn) 16%, var(--gn-surface));
+    color: var(--gn-warn);
+  }
+  /* Нижние разделы (на экранах без MainButton) */
+  .tma-tabs {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    justify-content: space-around;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: var(--gn-surface);
+    border-top: 1px solid var(--gn-border);
+  }
+  .tma-tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 62px;
+    min-height: 50px;
+    color: var(--gn-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .tma-tabs a[aria-current="page"] {
+    color: var(--gn-accent);
+  }
+  :root[data-theme="dark"] .tma-tabs a[aria-current="page"] {
+    color: #3fb950;
+  }
+  /* Шапка и нижняя панель — только при просмотре вне Telegram */
+  .tma-fake-head {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    height: 56px;
+    padding: 0 4px;
+    background: var(--gn-surface);
+    border-bottom: 1px solid var(--gn-divider);
+  }
+  .tma-fake-head__side {
+    min-width: 104px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 16px;
+    color: #1c6fb5;
+  }
+  :root[data-theme="dark"] .tma-fake-head__side {
+    color: #62a8ea;
+  }
+  .tma-bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    gap: 10px;
+    padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+    background: var(--gn-surface);
+    border-top: 1px solid var(--gn-divider);
+  }
+  .tma-bottom .tma-btn {
+    min-height: 50px;
+    font-size: 16px;
+  }
+}
