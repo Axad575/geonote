@@ -14,6 +14,7 @@ import { ME, coordsText, localText, measurementText, rockText, shortDate } from 
 import { useRecords } from "@/lib/records-store";
 import { PhotoThumb } from "./Photos";
 import { useProjectLabel } from "./RecordView";
+import { useCoordFormat } from "@/lib/coord-format-store";
 
 const TAB_FILTERS = {
   all: () => true,
@@ -154,6 +155,7 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
 }
 
 function RecordsTable({ rows, selected, onSelect, outside, t, types, lang, tm }) {
+  const [cf] = useCoordFormat();
   const nameOf = useMemberName(tm);
   return (
     <div className="overflow-x-auto">
@@ -182,7 +184,7 @@ function RecordsTable({ rows, selected, onSelect, outside, t, types, lang, tm })
               <td className="whitespace-nowrap">{shortDate(r.date)}</td>
               <td>{types[r.type]}</td>
               <td className="whitespace-nowrap tabular-nums">
-                {coordsText(r, t, lang)}
+                {coordsText(r, t, lang, cf)}
                 {outside.has(r.id) && (
                   <span className="gn-tag ml-1.5 border-danger text-danger" title={t.outsideTitle}>
                     {t.outsideTag}
@@ -257,6 +259,7 @@ function RecordsMap({ rows, selected, onSelect, t, tmap }) {
 }
 
 function RecordDetail({ r, t, types, lang, tmap, onMap }) {
+  const [cf] = useCoordFormat();
   return (
     <aside className="gn-panel flex w-full flex-none flex-col gap-2 p-3 xl:sticky xl:top-16 xl:w-[300px]">
       <h2 className="m-0 text-[13px] font-semibold">
@@ -279,7 +282,7 @@ function RecordDetail({ r, t, types, lang, tmap, onMap }) {
         </div>
         <div>
           <dt className="text-muted">{t.cols.coords}</dt>
-          <dd className="m-0 tabular-nums">{coordsText(r, t, lang)}</dd>
+          <dd className="m-0 tabular-nums">{coordsText(r, t, lang, cf)}</dd>
         </div>
       </dl>
 

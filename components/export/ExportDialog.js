@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Modal } from "@/components/library/LibraryDialogs";
 import { fill } from "@/lib/i18n/fill";
 import { DATA_FORMATS, DOC_STATUSES, PAPERS, PAPER_LABELS, PRINT_SECTIONS, defaultSections, docNumber, downloadText, fileSafe, isoDay, printQuery } from "@/lib/export";
+import { STANDARD_BASEMAPS, useBasemap } from "@/lib/basemap-store";
 import { localText, nowIso } from "@/lib/records";
 import { useWorkspace } from "@/lib/workspace-store";
 import { TitleBlock } from "./PrintKit";
@@ -48,6 +49,11 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
   const [paper, setPaper] = useState("a4");
   const [orient, setOrient] = useState("portrait");
   const [coord, setCoord] = useState("dd");
+  // Подложка схемы — по умолчанию та, что выбрана на картах
+  const { basemap, custom } = useBasemap(kind === "project" ? target.id : kind === "record" ? target.project ?? null : null);
+  const [map, setMap] = useState(null);
+  const mapValue = map ?? basemap;
+  const mapOptions = [["none", tx.basemapNone], ...STANDARD_BASEMAPS.map((b) => [b, tx.basemaps[b]]), ...custom.map((l) => [`xyz:${l.id}`, l.name])];
   const [rev, setRev] = useState("A");
   const [status, setStatus] = useState("draft");
   const [by, setBy] = useState(account?.name ?? "");
@@ -65,7 +71,7 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
   function submit() {
     setError("");
     if (format === "pdf") {
-      const q = printQuery({ sections, paper, orient, coord, rev, status, date: today, by, chk, appr });
+      const q = printQuery({ sections, paper, orient, coord, map: mapValue, rev, status, date: today, by, chk, appr });
       const url = `/${lang}/print/${kind === "record" ? "records" : "projects"}/${encodeURIComponent(target.id)}?${q}`;
       // Документ — в новой вкладке, чтобы форма и страница остались на месте
       if (!window.open(url, "_blank")) router.push(url);
@@ -151,6 +157,9 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
               </Field>
               <Field label={tx.coords} className="col-span-2">
                 <Select value={coord} onChange={setCoord} options={["dd", "dms"].map((c) => [c, tx.coordFormats[c]])} />
+              </Field>
+              <Field label={tx.basemap} className="col-span-2">
+                <Select value={mapValue} onChange={setMap} options={mapOptions} />
               </Field>
             </div>
 

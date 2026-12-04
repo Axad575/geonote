@@ -11,7 +11,7 @@ import { useProjectAreas, useProjects } from "@/lib/projects-store";
 import { localText } from "@/lib/records";
 import { useRecords } from "@/lib/records-store";
 import { useMemberName, useWorkspace } from "@/lib/workspace-store";
-import { Empty, KeyValues, PrintScheme, PrintShell, PrintStatus, Section, Signatures, TitleBlock } from "./PrintKit";
+import { Empty, KeyValues, PrintScheme, PrintShell, usePrintBase, PrintStatus, Section, Signatures, TitleBlock } from "./PrintKit";
 import { RecordSheet } from "./RecordSheet";
 
 // Страницы печати: /print/records/[id] и /print/projects/[id].
@@ -50,6 +50,7 @@ export function RecordPrint({ id, lang, d }) {
   const areas = useProjectAreas();
   const ctx = useDocContext(lang, d);
   const r = records.find((x) => x.id === id);
+  const base = usePrintBase(readPrintOptions(sp, "record").map, r?.project ?? null);
   if (!r) return <PrintStatus>{ready ? d.tx.notFound : d.tx.loading}</PrintStatus>;
 
   const opts = readPrintOptions(sp, "record");
@@ -75,7 +76,7 @@ export function RecordPrint({ id, lang, d }) {
         appr={opts.appr}
         status={opts.status}
       />
-      <RecordSheet r={r} sections={opts.sections} opts={opts} ctx={ctx} neighbours={neighbours} area={areas.get(r.project) ?? null} />
+      <RecordSheet r={r} sections={opts.sections} opts={opts} ctx={ctx} neighbours={neighbours} area={areas.get(r.project) ?? null} base={base} />
       <Colophon tx={tx} opts={opts} />
     </PrintShell>
   );
@@ -92,6 +93,7 @@ export function ProjectPrint({ id, lang, d }) {
   const areas = useProjectAreas();
   const ctx = useDocContext(lang, d);
   const p = projects.find((x) => x.id === id);
+  const base = usePrintBase(readPrintOptions(sp, "project").map, id);
   if (!p) return <PrintStatus>{ready ? d.tx.notFound : d.tx.loading}</PrintStatus>;
 
   const { tx, t, nameOf } = ctx;
@@ -173,9 +175,9 @@ export function ProjectPrint({ id, lang, d }) {
           )}
           {ext && (
             <figure className="m-0">
-              <PrintScheme points={points} area={area} tx={tx} unit={ctx.unit} aspect={opts.orient === "landscape" ? 0.5 : 0.62} />
+              <PrintScheme points={points} area={area} base={base} tx={tx} unit={ctx.unit} aspect={opts.orient === "landscape" ? 0.5 : 0.62} />
               <figcaption className="mt-1 text-[7.5pt] text-muted">
-                {tx.scheme}. {tx.schemeNote}
+                {tx.scheme}. {base ? tx.schemeNoteBase : tx.schemeNote}
               </figcaption>
             </figure>
           )}
@@ -419,6 +421,7 @@ export function ProjectPrint({ id, lang, d }) {
             ctx={ctx}
             neighbours={records}
             area={area}
+            base={base}
             breakBefore
             heading={
               <h2 className="!mt-0 !text-[12pt]">

@@ -569,7 +569,14 @@
         "dark": "Easier on the eyes at night"
       },
       "language": "Interface language",
-      "languageHint": "The language is saved for this browser."
+      "languageHint": "The language is saved for this browser.",
+      "coords": "Coordinate format",
+      "coordsHint": "How coordinates are shown on this device: in records, lists, projects and on the map. They are always stored and entered in WGS 84 degrees.",
+      "coordFormats": {
+        "dd": "Decimal degrees",
+        "dms": "Degrees, minutes, seconds",
+        "utm": "UTM"
+      }
     },
     "notifications": {
       "title": "Email notifications",
@@ -959,7 +966,9 @@
       "fossils": "Fossils",
       "unit": "Formation / unit",
       "contacts": "Contacts",
-      "summary": "Summary"
+      "summary": "Summary",
+      "datumEntered": "entered: {c}",
+      "datumConverted": "converted to WGS 84 for the map and export"
     },
     "mCols": {
       "n": "#",
@@ -1094,7 +1103,12 @@
         "arrow": "Arrow",
         "text": "Text",
         "eraser": "Eraser",
-        "hand": "Hand"
+        "hand": "Hand",
+        "scale": "Scale",
+        "scalebar": "Scale bar",
+        "north": "North",
+        "sample": "Sample",
+        "attitude": "Attitude"
       },
       "colors": [
         "Black",
@@ -1131,7 +1145,30 @@
       "discard": "Close",
       "missing": "The sketch file wasn't found in this browser.",
       "prev": "Previous sketch",
-      "next": "Next sketch"
+      "next": "Next sketch",
+      "units": {
+        "km": "km",
+        "m": "m",
+        "cm": "cm",
+        "mm": "mm"
+      },
+      "calibLabel": "Real length of this line",
+      "calibPlaceholder": "e.g. 0.3",
+      "calibUnit": "Units",
+      "calibApply": "Set scale",
+      "sampleChoose": "Sample to place",
+      "samplePlaced": "already placed",
+      "attitudeChoose": "Which measurement to place",
+      "hintScale": "Draw a line along an object of known length (hammer, tape) and enter its length",
+      "hintScaleSet": "Scale set from a {len} segment · draw a new line to reset it",
+      "hintScalebar": "Click to place the scale bar (length is picked automatically)",
+      "hintNoScale": "Set the scale first with the Scale tool",
+      "hintNorth": "Click — north up · drag toward north to rotate · Shift — 15° steps",
+      "hintSample": "Click to mark where the selected sample was taken",
+      "hintNoSamples": "This record has no samples — add them in the Samples section",
+      "hintAttitude": "Click to place the attitude symbol of the chosen measurement (oriented by the north arrow)",
+      "hintAttitudeNoNorth": "Click to place an attitude symbol. There is no north arrow on the sheet, so north is assumed to be up",
+      "hintNoMeasurements": "The record has no complete measurements — add them in the Structural measurements section"
     },
     "outsideArea": "The point is outside the project work area — {d} from its edge. You can still save, but check the coordinates.",
     "outsideAreaShort": "Outside the project work area · {d} from its edge"
@@ -1952,6 +1989,14 @@
       "dd": "Decimal degrees (ISO 6709)",
       "dms": "Degrees, minutes, seconds"
     },
+    "basemap": "Map under the scheme",
+    "basemapNone": "No map (points only)",
+    "basemaps": {
+      "scheme": "Streets (OpenStreetMap)",
+      "satellite": "Satellite (Esri)",
+      "topo": "Topo (OpenTopoMap)",
+      "geology": "Geology (Macrostrat)"
+    },
     "docInfo": "Title block",
     "docNumber": "Document ID",
     "revision": "Rev.",
@@ -1996,6 +2041,7 @@
     "noCoords": "no coordinates",
     "scheme": "Location sketch map",
     "schemeNote": "Sketch map without a base map; scale is approximate.",
+    "schemeNoteBase": "Scale is approximate.",
     "north": "N",
     "area": {
       "km2": "Area, km²",

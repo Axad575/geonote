@@ -12,9 +12,16 @@ import { Empty, KeyValues, PrintScheme, Section, Signatures } from "./PrintKit";
 // Используется отдельно (печать записи) и в отчёте по проекту (каждая точка с нового листа).
 // ctx = { lang, t (dict.record), tx (dict.export), types, nameOf, projectLabel, unit }
 
-export const datumText = (r, t) => `${t.datums[r.datum ?? "wgs84"]} (EPSG:${EPSG[r.datum ?? "wgs84"]})`;
+// Координаты в документе всегда WGS 84; если геолог вводил в другом датуме — исходные числа рядом
+export const datumText = (r, t) => {
+  const base = `${t.datums.wgs84} (EPSG:${EPSG.wgs84})`;
+  const d = r.datum ?? "wgs84";
+  if (d === "wgs84" || !r.coordsSrc) return base;
+  const c = `${r.coordsSrc.lat.toFixed(5)}, ${r.coordsSrc.lon.toFixed(5)}`;
+  return `${base} · ${fill(t.fields.datumEntered, { c })} ${t.datums[d]} (EPSG:${EPSG[d]})`;
+};
 
-export function RecordSheet({ r, sections, opts, ctx, neighbours = [], area = null, heading = null, breakBefore = false }) {
+export function RecordSheet({ r, sections, opts, ctx, neighbours = [], area = null, base = null, heading = null, breakBefore = false }) {
   const { lang, t, tx, types } = ctx;
   const f = t.fields;
   const txt = (v) => localText(v, lang);
@@ -63,9 +70,9 @@ export function RecordSheet({ r, sections, opts, ctx, neighbours = [], area = nu
             />
             {r.coords && points.length > 0 && (
               <figure className="m-0 w-[62mm] flex-none">
-                <PrintScheme points={points} area={area} highlight={r.id} tx={tx} unit={ctx.unit} aspect={0.8} labels={points.length <= 12} k={1.8} />
+                <PrintScheme points={points} area={area} base={base} highlight={r.id} tx={tx} unit={ctx.unit} aspect={0.8} labels={points.length <= 12} k={1.8} />
                 <figcaption className="mt-1 text-[7.5pt] text-muted">
-                  {tx.scheme}. {tx.schemeNote}
+                  {tx.scheme}. {base ? tx.schemeNoteBase : tx.schemeNote}
                 </figcaption>
               </figure>
             )}
@@ -202,7 +209,7 @@ export function RecordSheet({ r, sections, opts, ctx, neighbours = [], area = nu
             <div className="grid grid-cols-2 gap-3">
               {r.sketches.map((sk, i) => (
                 <figure key={sk.id} className="m-0">
-                  <SketchThumb sketch={sk} label={sk.title || t.sketch.kinds[sk.kind]} className="aspect-[4/3]" />
+                  <SketchThumb sketch={sk} label={sk.title || t.sketch.kinds[sk.kind]} measurements={r.measurements} className="aspect-[4/3]" />
                   <figcaption className="mt-1 text-[8pt]">
                     <b>{fill(tx.sketchN, { n: i + 1 })}.</b> {sk.title || t.sketch.kinds[sk.kind]}
                     {sk.title && <span className="text-muted"> · {t.sketch.kinds[sk.kind]}</span>}

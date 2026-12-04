@@ -569,7 +569,14 @@
         "dark": "Kechqurun koʻzni kamroq charchatadi"
       },
       "language": "Interfeys tili",
-      "languageHint": "Til ushbu brauzer uchun saqlanadi."
+      "languageHint": "Til ushbu brauzer uchun saqlanadi.",
+      "coords": "Koordinatalar formati",
+      "coordsHint": "Ushbu qurilmada koordinatalar qanday ko‘rsatiladi: yozuvlar, ro‘yxatlar, loyihalar va xaritada. Ular har doim WGS 84 graduslarida saqlanadi va graduslarda kiritiladi.",
+      "coordFormats": {
+        "dd": "Graduslar",
+        "dms": "Gradus, daqiqa, soniya",
+        "utm": "UTM"
+      }
     },
     "notifications": {
       "title": "Email bildirishnomalari",
@@ -959,7 +966,9 @@
       "fossils": "Qazilma qoldiqlar",
       "unit": "Svita / birlik",
       "contacts": "Kontaktlar",
-      "summary": "Umumiy tavsif"
+      "summary": "Umumiy tavsif",
+      "datumEntered": "kiritilgan: {c}",
+      "datumConverted": "xaritada va eksportda — WGS 84 ga qayta hisoblangan"
     },
     "mCols": {
       "n": "№",
@@ -1094,7 +1103,12 @@
         "arrow": "Strelka",
         "text": "Matn",
         "eraser": "O'chirg'ich",
-        "hand": "Qo'l"
+        "hand": "Qo'l",
+        "scale": "Masshtab",
+        "scalebar": "Chizg‘ich",
+        "north": "Shimol",
+        "sample": "Namuna",
+        "attitude": "Yotish elementi"
       },
       "colors": [
         "Qora",
@@ -1131,7 +1145,30 @@
       "discard": "Yopish",
       "missing": "Chizma fayli bu brauzerda topilmadi.",
       "prev": "Oldingi chizma",
-      "next": "Keyingi chizma"
+      "next": "Keyingi chizma",
+      "units": {
+        "km": "km",
+        "m": "m",
+        "cm": "sm",
+        "mm": "mm"
+      },
+      "calibLabel": "Bu chiziqning joydagi uzunligi",
+      "calibPlaceholder": "masalan, 0,3",
+      "calibUnit": "Birlik",
+      "calibApply": "Masshtabni belgilash",
+      "sampleChoose": "Qaysi namunani qo‘yish",
+      "samplePlaced": "chizmada bor",
+      "attitudeChoose": "Qaysi oʻlchovni qoʻyish",
+      "hintScale": "Uzunligi ma’lum narsa (bolg‘a, ruletka) bo‘ylab chiziq torting va uzunligini kiriting",
+      "hintScaleSet": "Masshtab {len} kesma bo‘yicha belgilangan · qaytadan belgilash uchun yangi chiziq torting",
+      "hintScalebar": "Bosish — chizg‘ichni qo‘yish (uzunligi o‘zi tanlanadi)",
+      "hintNoScale": "Avval «Masshtab» asbobi bilan masshtabni belgilang",
+      "hintNorth": "Bosish — shimol tepada · burish uchun shimol tomonga torting · Shift — 15° qadam",
+      "hintSample": "Bosish — tanlangan namuna olingan joyni belgilash",
+      "hintNoSamples": "Yozuvda namunalar yo‘q — ularni «Namunalar» bo‘limida qo‘shing",
+      "hintAttitude": "Bosing — tanlangan oʻlchovning yotish belgisini qoʻyish (yoʻnalishi shimol strelkasi boʻyicha)",
+      "hintAttitudeNoNorth": "Bosing — yotish belgisini qoʻyish. Varaqda shimol strelkasi yoʻq — shimol yuqorida deb olinadi",
+      "hintNoMeasurements": "Yozuvda toʻldirilgan oʻlchovlar yoʻq — ularni «Struktur oʻlchovlar» boʻlimida qoʻshing"
     },
     "outsideArea": "Nuqta loyiha ish hududidan tashqarida — chegaradan {d}. Saqlash mumkin, lekin koordinatalarni tekshiring.",
     "outsideAreaShort": "Loyiha ish hududidan tashqarida · chegaradan {d}"
@@ -1952,6 +1989,14 @@
       "dd": "Oʻnlik gradus (ISO 6709)",
       "dms": "Gradus, minut, sekund"
     },
+    "basemap": "Sxema ostidagi xarita",
+    "basemapNone": "Xaritasiz (faqat nuqtalar)",
+    "basemaps": {
+      "scheme": "Sxema (OpenStreetMap)",
+      "satellite": "Sunʼiy yoʻldosh (Esri)",
+      "topo": "Topoxarita (OpenTopoMap)",
+      "geology": "Geologiya (Macrostrat)"
+    },
     "docInfo": "Sarlavha bloki",
     "docNumber": "Belgilanish",
     "revision": "Oʻzg.",
@@ -1996,6 +2041,7 @@
     "noCoords": "koordinatalar aniqlanmagan",
     "scheme": "Joylashuv sxemasi",
     "schemeNote": "Topoasossiz sxema; masshtab taxminiy.",
+    "schemeNoteBase": "Masshtab taxminiy.",
     "north": "Sh",
     "area": {
       "km2": "Maydon, km²",

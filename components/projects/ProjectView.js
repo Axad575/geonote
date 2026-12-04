@@ -15,6 +15,8 @@ import { useProjectAreas, useProjects } from "@/lib/projects-store";
 import { localText, shortDate } from "@/lib/records";
 import { useRecords } from "@/lib/records-store";
 import { useMemberName, useWorkspace } from "@/lib/workspace-store";
+import { useCoordFormat } from "@/lib/coord-format-store";
+import { coordText } from "@/lib/geo";
 
 export const PRIORITY_TONE = { critical: "danger", high: "accent" };
 const TABS = ["overview", "records", "map", "tasks", "files", "activity", "members"];
@@ -241,6 +243,7 @@ function SummaryRow({ label, value }) {
 }
 
 function RecordsTable({ records, t, types, lang }) {
+  const [cf] = useCoordFormat();
   if (!records.length) {
     return (
       <Panel>
@@ -272,7 +275,7 @@ function RecordsTable({ records, t, types, lang }) {
               <td>{types[r.type]}</td>
               <td>{localText(r.rock, lang) || "—"}</td>
               <td className="whitespace-nowrap text-muted">
-                {r.coords ? `${r.coords.lat.toFixed(5)}, ${r.coords.lon.toFixed(5)}` : "—"}
+                {r.coords ? coordText(r.coords.lat, r.coords.lon, cf) : "—"}
               </td>
             </tr>
           ))}

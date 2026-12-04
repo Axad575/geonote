@@ -2,7 +2,25 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fill } from "@/lib/i18n/fill";
-import { PAPER, SKETCH_COLORS, SKETCH_KINDS, SKETCH_WIDTHS, emptySketchDoc, hitShape, saveSketchDoc, sketchUid, snapAngle, textSize } from "@/lib/sketch";
+import { measurementText } from "@/lib/records";
+import {
+  PAPER,
+  SKETCH_COLORS,
+  SKETCH_KINDS,
+  SKETCH_WIDTHS,
+  calibOf,
+  emptySketchDoc,
+  formatLength,
+  hitShape,
+  northOf,
+  placeableMeasurements,
+  refreshAttitudes,
+  saveSketchDoc,
+  sketchUid,
+  snapAngle,
+  textSize,
+  unitsPerMeter,
+} from "@/lib/sketch";
 import { PhotoThumb, photoSize } from "./Photos";
 import { Shape, SketchSvg, useSketchDoc } from "./Sketch";
 
@@ -19,6 +37,17 @@ const TOOLS = [
   { id: "eraser", key: "e", icon: "⌫" },
   { id: "hand", key: "h", icon: "✋" },
 ];
+
+// Геологический слой: масштаб, линейка, север, места отбора образцов, знаки залегания
+const GEO_TOOLS = [
+  { id: "scale", key: "c", icon: "⟷" },
+  { id: "scalebar", key: "b", icon: "▬" },
+  { id: "north", key: "n", icon: "⇧" },
+  { id: "sample", key: "o", icon: "▲" },
+  { id: "attitude", key: "s", icon: "⊥" },
+];
+const ALL_TOOLS = [...TOOLS, ...GEO_TOOLS];
+const ONE_PER_SHEET = new Set(["calib", "scalebar", "north"]);
 
 export function SketchEditor({ sketch, ...props }) {
   const doc = useSketchDoc(sketch?.file);
@@ -39,10 +68,11 @@ export function SketchEditor({ sketch, ...props }) {
   return <Editor {...props} sketch={sketch} initialDoc={doc ?? emptySketchDoc()} />;
 }
 
-function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
+function Editor({ sketch, initialDoc, photos, samples = [], measurements = [], t, onSave, onClose }) {
   const ts = t.sketch;
   const [paper, setPaper] = useState({ w: initialDoc.w, h: initialDoc.h, bg: initialDoc.bg });
-  const [hist, setHist] = useState({ shapes: initialDoc.shapes, past: [], future: [] });
+  // Знаки залегания сразу показывают текущие значения замеров записи
+  const [hist, setHist] = useState(() => ({ shapes: refreshAttitudes(initialDoc.shapes, measurements), past: [], future: [] }));
   const [kind, setKind] = useState(sketch?.kind ?? "outcrop");
   const [title, setTitle] = useState(sketch?.title ?? "");
   const [tool, setTool] = useState("pen");
@@ -65,6 +95,9 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
   const [confirmClose, setConfirmClose] = useState(false);
   const [bgMenu, setBgMenu] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [calibEdit, setCalibEdit] = useState(null); // { a, b, value, unit } — ждём длину отрезка
+  const [sampleSel, setSampleSel] = useState(null); // номер образца, который ставим
+  const [measSel, setMeasSel] = useState(null); // id замера, который ставим
 
   const area = useRef(null);
   const pointers = useRef(new Map());
@@ -75,6 +108,16 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
 
   const shapes = hist.shapes;
   const photoChoices = photos.filter((p) => p.file);
+  const calib = calibOf(shapes);
+  const upm = unitsPerMeter(calib);
+  const placed = new Set(shapes.filter((s) => s.t === "sample").map((s) => s.label));
+  const sampleIds = samples.map((s) => s.id).filter(Boolean);
+  // По умолчанию — первый образец, которого ещё нет на рисунке
+  const sampleCur = sampleIds.includes(sampleSel) ? sampleSel : (sampleIds.find((id) => !placed.has(id)) ?? sampleIds[0] ?? null);
+  const measList = placeableMeasurements(measurements);
+  const measPlaced = new Set(shapes.filter((s) => s.t === "attitude").map((s) => s.m));
+  const measCur = measList.find((m) => m.id === measSel) ?? measList.find((m) => !measPlaced.has(m.id)) ?? measList[0] ?? null;
+  const hasNorth = !!northOf(shapes);
 
   // ---------- Вид: масштаб и сдвиг ----------
 
@@ -187,9 +230,21 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
   function eraseAt(p) {
     const r = 12 / scale;
     setHist((h) => {
-      const left = h.shapes.filter((s) => !hitShape(s, p, r));
+      const ctx = { upm: unitsPerMeter(calibOf(h.shapes)), w: paper.w };
+      const left = h.shapes.filter((s) => !hitShape(s, p, r, ctx));
       return left.length === h.shapes.length ? h : { ...h, shapes: left };
     });
+  }
+
+  // Линейка и север — по одному на лист: новый заменяет прежний
+  const place = (shape) => commit((s) => [...(ONE_PER_SHEET.has(shape.t) ? s.filter((x) => x.t !== shape.t) : s), shape]);
+
+  function applyCalib() {
+    const c = calibEdit;
+    const n = Number(String(c?.value ?? "").replace(",", "."));
+    if (!c || !(n > 0)) return;
+    place({ id: sketchUid(), t: "calib", c: "#0969da", w: 2, a: c.a, b: c.b, m: c.unit === "cm" ? n / 100 : n });
+    setCalibEdit(null);
   }
 
   // ---------- Указатель ----------
@@ -198,6 +253,7 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
     // Без этого браузер уводит фокус и выделяет текст; поле подписи закрываем сами
     e.preventDefault();
     commitText();
+    setCalibEdit(null);
     if (e.pointerType === "pen") penSeen.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
@@ -235,6 +291,29 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
     } else if (tool === "eraser") {
       gesture.current = { mode: "erase", before: shapes };
       eraseAt(p);
+    } else if (tool === "scale") {
+      gesture.current = { mode: "draw" };
+      setDraft({ id: sketchUid(), t: "calib", c: "#0969da", w: 2, a: p, b: p });
+    } else if (tool === "north") {
+      // Щелчок — север вверх; потянуть — повернуть стрелку в сторону севера
+      gesture.current = { mode: "draw" };
+      setDraft({ ...base(), t: "north", x: p[0], y: p[1], rot: 0 });
+    } else if (tool === "scalebar") {
+      gesture.current = null;
+      if (upm) place({ ...base(), t: "scalebar", x: p[0], y: p[1], u: ts.units });
+    } else if (tool === "sample") {
+      gesture.current = null;
+      if (!sampleCur) return;
+      place({ ...base(), t: "sample", x: p[0], y: p[1], label: sampleCur });
+      // Дальше — следующий ещё не поставленный образец
+      const next = sampleIds.find((id) => id !== sampleCur && !placed.has(id));
+      if (next) setSampleSel(next);
+    } else if (tool === "attitude") {
+      gesture.current = null;
+      if (!measCur) return;
+      place({ ...base(), t: "attitude", x: p[0], y: p[1], m: measCur.id, el: measCur.el, az: Number(measCur.az), dip: Number(measCur.dip) });
+      const next = measList.find((m) => m.id !== measCur.id && !measPlaced.has(m.id));
+      if (next) setMeasSel(next.id);
     }
   }
 
@@ -274,6 +353,13 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
           const pr = e.pointerType === "pen" ? e.pressure || 0.5 : 0.5;
           return { ...d, pts: [...d.pts, [p[0], p[1], pr]] };
         }
+        if (d.t === "north") {
+          const dx = p[0] - d.x;
+          const dy = p[1] - d.y;
+          if (Math.hypot(dx, dy) < 12 / scale) return { ...d, rot: 0 };
+          const rot = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+          return { ...d, rot: e.shiftKey ? (Math.round(rot / 15) * 15) % 360 : Math.round(rot) };
+        }
         return { ...d, b: e.shiftKey ? snapAngle(d.a, p) : p };
       });
     } else if (g?.mode === "erase") {
@@ -301,7 +387,11 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
     gesture.current = null;
     if (g?.mode === "draw") {
       const d = draftRef.current;
-      if (d && (d.t === "pen" || Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 3)) commit((s) => [...s, d]);
+      if (d?.t === "north") place(d);
+      else if (d?.t === "calib") {
+        // Длину отрезка спрашиваем в окошке рядом с его концом
+        if (Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 3) setCalibEdit({ a: d.a, b: d.b, value: "", unit: "m" });
+      } else if (d && (d.t === "pen" || Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) > 3)) commit((s) => [...s, d]);
       setDraft(null);
     } else if (g?.mode === "erase") {
       // Весь проход ластика — один шаг отмены
@@ -329,13 +419,14 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
       } else if (e.key === "Enter") finishPoly();
       else if (e.key === "Escape") {
         if (draft) setDraft(null);
+        else if (calibEdit) setCalibEdit(null);
         else if (confirmClose) setConfirmClose(false);
         else requestClose();
       } else if (e.key === " ") {
         space.current = true;
         e.preventDefault();
       } else if (!mod && !e.altKey) {
-        const tl = TOOLS.find((x) => x.key === e.code.replace("Key", "").toLowerCase());
+        const tl = ALL_TOOLS.find((x) => x.key === e.code.replace("Key", "").toLowerCase());
         if (tl) {
           finishPoly();
           setTool(tl.id);
@@ -352,7 +443,7 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
       window.removeEventListener("keyup", onUp);
       document.body.style.overflow = overflow;
     };
-  }, [undo, redo, finishPoly, draft, setDraft, confirmClose, requestClose]);
+  }, [undo, redo, finishPoly, draft, setDraft, calibEdit, confirmClose, requestClose]);
 
   // ---------- Фон ----------
 
@@ -375,7 +466,7 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
     finishPoly();
     setSaving(true);
     try {
-      const file = await saveSketchDoc({ v: 1, w: paper.w, h: paper.h, bg: paper.bg, shapes: hist.shapes });
+      const file = await saveSketchDoc({ v: 1, w: paper.w, h: paper.h, bg: paper.bg, shapes: refreshAttitudes(hist.shapes, measurements) });
       onSave({ id: sketch?.id ?? sketchUid("sk"), kind, title: title.trim(), file, photo: paper.bg.type === "photo" ? paper.bg.photo : null });
     } catch {
       setSaving(false);
@@ -424,7 +515,10 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
 
       {/* Инструменты */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-surface px-3 py-1.5" role="toolbar" aria-label={ts.tools}>
-        {TOOLS.map((x) => (
+        {[...TOOLS, null, ...GEO_TOOLS].map((x, i) =>
+          !x ? (
+            <span key={`sep${i}`} className="mx-1 h-6 w-px bg-border" />
+          ) : (
           <button
             key={x.id}
             type="button"
@@ -441,7 +535,33 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
             </span>
             <span className="max-lg:hidden">{ts.tool[x.id]}</span>
           </button>
-        ))}
+          )
+        )}
+        {tool === "sample" && sampleIds.length > 0 && (
+          <span className="gn-select">
+            <select className="gn-btn" value={sampleCur ?? ""} onChange={(e) => setSampleSel(e.target.value)} aria-label={ts.sampleChoose}>
+              {sampleIds.map((id) => (
+                <option key={id} value={id}>
+                  {placed.has(id) ? `${id} · ${ts.samplePlaced}` : id}
+                </option>
+              ))}
+            </select>
+          </span>
+        )}
+        {tool === "attitude" && measList.length > 0 && (
+          <span className="gn-select">
+            <select className="gn-btn" value={measCur?.id ?? ""} onChange={(e) => setMeasSel(e.target.value)} aria-label={ts.attitudeChoose}>
+              {measList.map((m) => {
+                const text = measurementText({ el: m.el, az: Number(m.az), dip: Number(m.dip) });
+                return (
+                  <option key={m.id} value={m.id}>
+                    {measPlaced.has(m.id) ? `${text} · ${ts.samplePlaced}` : text}
+                  </option>
+                );
+              })}
+            </select>
+          </span>
+        )}
         <span className="mx-1 h-6 w-px bg-border" />
         {SKETCH_COLORS.map((c, i) => (
           <button
@@ -520,7 +640,14 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
             onPointerCancel={onPointerUp}
             onDoubleClick={finishPoly}
             onContextMenu={(e) => e.preventDefault()}
-            extra={draft && <Shape s={draft} />}
+            editing
+            measurements={measurements}
+            extra={(ctx) => (
+              <>
+                {draft && <Shape s={draft} ctx={ctx} />}
+                {calibEdit && <Shape s={{ t: "calib", a: calibEdit.a, b: calibEdit.b }} ctx={ctx} />}
+              </>
+            )}
             overlay={
               <>
                 <rect width={paper.w} height={paper.h} fill="none" stroke="#8c959f" strokeWidth={1} vectorEffect="non-scaling-stroke" />
@@ -544,8 +671,20 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
             }}
           />
         )}
-        <p className="pointer-events-none absolute bottom-2 left-3 m-0 rounded-[var(--radius-control)] bg-surface/90 px-2 py-1 text-[12px] text-muted">
-          {tool === "poly" ? ts.hintPoly : tool === "text" ? ts.hintText : tool === "line" || tool === "arrow" ? ts.hintLine : ts.hintNav}
+        {calibEdit && view && (
+          <CalibBox
+            edit={calibEdit}
+            left={(calibEdit.b[0] - view.x) * scale}
+            top={(calibEdit.b[1] - view.y) * scale}
+            box={box}
+            ts={ts}
+            onChange={setCalibEdit}
+            onApply={applyCalib}
+            onCancel={() => setCalibEdit(null)}
+          />
+        )}
+        <p className="pointer-events-none absolute bottom-2 left-3 m-0 max-w-[calc(100%-24px)] rounded-[var(--radius-control)] bg-surface/90 px-2 py-1 text-[12px] text-muted">
+          {hintFor(tool, { ts, upm, calib, hasSamples: sampleIds.length > 0, hasMeas: measList.length > 0, hasNorth })}
         </p>
 
         {confirmClose && (
@@ -566,6 +705,72 @@ function Editor({ sketch, initialDoc, photos, t, onSave, onClose }) {
         )}
       </div>
     </div>
+  );
+}
+
+function hintFor(tool, { ts, upm, calib, hasSamples, hasMeas, hasNorth }) {
+  if (tool === "poly") return ts.hintPoly;
+  if (tool === "text") return ts.hintText;
+  if (tool === "line" || tool === "arrow") return ts.hintLine;
+  if (tool === "scale") return upm ? fill(ts.hintScaleSet, { len: formatLength(calib.m, ts.units) }) : ts.hintScale;
+  if (tool === "scalebar") return upm ? ts.hintScalebar : ts.hintNoScale;
+  if (tool === "north") return ts.hintNorth;
+  if (tool === "sample") return hasSamples ? ts.hintSample : ts.hintNoSamples;
+  if (tool === "attitude") {
+    if (!hasMeas) return ts.hintNoMeasurements;
+    return hasNorth ? ts.hintAttitude : ts.hintAttitudeNoNorth;
+  }
+  return ts.hintNav;
+}
+
+// Окошко «длина этой линии» у конца отрезка калибровки
+function CalibBox({ edit, left, top, box, ts, onChange, onApply, onCancel }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => ref.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const n = Number(String(edit.value).replace(",", "."));
+  // Не даём окошку уйти за край области рисования
+  const x = Math.min(Math.max(8, left + 12), Math.max(8, box.w - 280));
+  const y = Math.min(Math.max(8, top + 12), Math.max(8, box.h - 110));
+  return (
+    <form
+      className="gn-panel absolute z-10 flex w-[264px] flex-col gap-2 p-3 shadow-lg"
+      style={{ left: x, top: y }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onSubmit={(e) => (e.preventDefault(), onApply())}
+      onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onCancel())}
+    >
+      <label className="text-[12px] text-muted" htmlFor="gn-calib-len">
+        {ts.calibLabel}
+      </label>
+      <div className="flex gap-1.5">
+        <input
+          id="gn-calib-len"
+          ref={ref}
+          className="gn-input min-w-0 flex-1"
+          inputMode="decimal"
+          placeholder={ts.calibPlaceholder}
+          value={edit.value}
+          onChange={(e) => onChange({ ...edit, value: e.target.value })}
+        />
+        <span className="gn-select">
+          <select className="gn-btn" value={edit.unit} onChange={(e) => onChange({ ...edit, unit: e.target.value })} aria-label={ts.calibUnit}>
+            <option value="m">{ts.units.m}</option>
+            <option value="cm">{ts.units.cm}</option>
+          </select>
+        </span>
+      </div>
+      <div className="flex justify-end gap-2">
+        <button type="button" className="gn-btn" onClick={onCancel}>
+          {ts.cancel}
+        </button>
+        <button type="submit" className="gn-btn gn-btn-primary" disabled={!(n > 0)}>
+          {ts.calibApply}
+        </button>
+      </div>
+    </form>
   );
 }
 

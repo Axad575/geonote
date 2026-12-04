@@ -19,6 +19,8 @@ import { memberName } from "@/lib/workspaces";
 import { PhotoThumb, PhotoViewer } from "./Photos";
 import { SketchThumb, SketchViewer } from "./Sketch";
 import { Stereonet } from "./Stereonet";
+import { useCoordFormat } from "@/lib/coord-format-store";
+import { coordText, dms } from "@/lib/geo";
 
 // Расстояние для подписи: 120 м / 1,4 км
 export function distanceText(m, t, lang) {
@@ -80,6 +82,7 @@ function Def({ label, children, wide }) {
 }
 
 export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
+  const [cf] = useCoordFormat();
   const nameOf = useMemberName(tm);
   const { records, update } = useRecords();
   const areas = useProjectAreas();
@@ -177,11 +180,26 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
               <Def label={f.type}>{types[r.type]}</Def>
               {r.coords ? (
                 <>
-                  <Def label={f.lat}>{r.coords.lat.toFixed(5)}</Def>
-                  <Def label={f.lon}>{r.coords.lon.toFixed(5)}</Def>
+                  {cf === "utm" ? (
+                    <Def label="UTM" wide>
+                      {coordText(r.coords.lat, r.coords.lon, "utm")}
+                    </Def>
+                  ) : (
+                    <>
+                      <Def label={f.lat}>{cf === "dms" ? dms(r.coords.lat, "N", "S") : r.coords.lat.toFixed(5)}</Def>
+                      <Def label={f.lon}>{cf === "dms" ? dms(r.coords.lon, "E", "W") : r.coords.lon.toFixed(5)}</Def>
+                    </>
+                  )}
                   <Def label={f.alt}>{r.coords.alt}</Def>
                   <Def label={f.acc}>{r.coords.acc != null && `±${r.coords.acc}`}</Def>
-                  <Def label={f.datum}>{t.datums[r.datum ?? "wgs84"]}</Def>
+                  <Def label={f.datum} wide={!!r.coordsSrc && (r.datum ?? "wgs84") !== "wgs84"}>
+                    {t.datums[r.datum ?? "wgs84"]}
+                    {r.coordsSrc && (r.datum ?? "wgs84") !== "wgs84" && (
+                      <span className="block text-[12px] font-normal text-muted">
+                        {fill(f.datumEntered, { c: `${r.coordsSrc.lat.toFixed(5)}, ${r.coordsSrc.lon.toFixed(5)}` })} · {f.datumConverted}
+                      </span>
+                    )}
+                  </Def>
                 </>
               ) : null}
               {r.trackKm != null && <Def label={f.trackKm}>{r.trackKm}</Def>}
@@ -308,7 +326,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
                     return (
                       <li key={sk.id} className="min-w-0">
                         <button type="button" className="block w-full cursor-zoom-in border-0 bg-transparent p-0 text-left font-[inherit] text-inherit" onClick={() => setViewingSketch(i)}>
-                          <SketchThumb sketch={sk} label={name} className="aspect-[4/3]" />
+                          <SketchThumb sketch={sk} label={name} measurements={r.measurements} className="aspect-[4/3]" />
                           <span className="mt-1 block truncate text-[12px]">
                             {name}
                             {sk.title && <span className="text-muted"> · {t.sketch.kinds[sk.kind]}</span>}
@@ -331,6 +349,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
               titleOf={(sk) => sk.title || t.sketch.kinds[sk.kind]}
               fileName={(sk) => `${r.id}-${(sk.title || t.sketch.kinds[sk.kind]).replace(/[\\/:*?"<>|]+/g, "_")}`}
               t={t}
+              measurements={r.measurements}
             />
           )}
 

@@ -6,6 +6,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { PageHeader, Panel, ProgressBar, Tag } from "@/components/ui/Panel";
 import { remember, swapLocale } from "@/components/LanguageSwitcher";
 import { setTheme, useTheme } from "@/components/ThemeToggle";
+import { COORD_FORMATS, useCoordFormat } from "@/lib/coord-format-store";
+import { coordText } from "@/lib/geo";
 import { localeNames, locales } from "@/lib/i18n/config";
 import { fill } from "@/lib/i18n/fill";
 import { IncomingInvitations } from "@/components/workspaces/Invitations";
@@ -347,6 +349,7 @@ function AppearanceSection({ lang, t }) {
   const a = t.appearance;
   const theme = useTheme();
   const pathname = usePathname();
+  const [coordFormat, setCoordFormat] = useCoordFormat();
 
   return (
     <>
@@ -389,9 +392,28 @@ function AppearanceSection({ lang, t }) {
           ))}
         </div>
       </Panel>
+
+      <Panel title={a.coords}>
+        <p className="m-0 mb-2 text-muted">{a.coordsHint}</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {COORD_FORMATS.map((v) => (
+            <ChoiceCard
+              key={v}
+              name="coord-format"
+              checked={coordFormat === v}
+              onSelect={() => setCoordFormat(v)}
+              title={a.coordFormats[v]}
+              text={<span className="tabular-nums">{coordText(SAMPLE_POINT.lat, SAMPLE_POINT.lon, v)}</span>}
+            />
+          ))}
+        </div>
+      </Panel>
     </>
   );
 }
+
+// Пример для карточек формата координат (Ташкент)
+const SAMPLE_POINT = { lat: 41.31234, lon: 69.24012 };
 
 function NotificationsSection({ t }) {
   const n = t.notifications;

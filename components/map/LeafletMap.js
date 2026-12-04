@@ -3,7 +3,10 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import { AREA_COLOR } from "@/lib/area";
+import { BASEMAPS } from "@/lib/basemap-store";
 import { distanceM } from "@/lib/geo";
+
+export { BASEMAPS };
 
 // Карта на Leaflet. Leaflet обращается к window при импорте, поэтому
 // загружается динамически после монтирования. Управление извне — через apiRef:
@@ -20,34 +23,6 @@ import { distanceM } from "@/lib/geo";
 //   «rect» — два щелчка по противоположным углам. У замкнутого контура вершины
 //   перетаскиваются, щелчок по середине стороны добавляет вершину, правый щелчок — удаляет.
 
-export const BASEMAPS = {
-  scheme: {
-    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19,
-    className: "gn-tiles-scheme",
-  },
-  satellite: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attribution: "Esri, Maxar, Earthstar Geographics",
-    maxZoom: 19,
-  },
-  topo: {
-    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA), &copy; OpenStreetMap',
-    maxZoom: 17,
-  },
-  // Геологическая карта Macrostrat поверх схемы. Для Средней Азии у неё есть
-  // только обзорный слой до z5 — дальше эти тайлы растягиваются (nativeZoom)
-  geology: {
-    url: "https://tiles.macrostrat.org/carto/{z}/{x}/{y}.png",
-    attribution: '&copy; <a href="https://macrostrat.org">Macrostrat</a>',
-    maxZoom: 18,
-    over: "scheme",
-    opacity: 0.5,
-    nativeZoom: 5,
-  },
-};
 
 const SEL_COLOR = "#f5b301";
 const NONE = [];

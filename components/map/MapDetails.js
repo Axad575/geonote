@@ -10,6 +10,7 @@ import { useRecords } from "@/lib/records-store";
 import { useMemberName } from "@/lib/workspace-store";
 import { PhotoThumb } from "@/components/records/Photos";
 import { layerSummary } from "./MapSidebar";
+import { useCoordFormat } from "@/lib/coord-format-store";
 
 const Swatch = ({ color, size = 12 }) => <i className="inline-block flex-none rounded-[3px]" style={{ background: color, width: size, height: size }} aria-hidden="true" />;
 
@@ -57,6 +58,7 @@ export function PickCard({ t, pick, onCreate, onCancel }) {
 // ---------- Запись ----------
 
 export function RecordCard({ r, t, tr, types, tm, lang, projectName, color, onClose }) {
+  const [cf] = useCoordFormat();
   const name = useMemberName(tm);
   const rock = localText(r.rock, lang);
   const place = localText(r.place, lang);
@@ -72,7 +74,7 @@ export function RecordCard({ r, t, tr, types, tm, lang, projectName, color, onCl
         <Attr k={t.card.date}>{fullDate(r.date)}</Attr>
         <Attr k={t.card.author}>{name(r.author)}</Attr>
         <Attr k={t.card.coords}>
-          <span className="tabular-nums">{coordsText(r, tr, lang)}</span>
+          <span className="tabular-nums">{coordsText(r, tr, lang, cf)}</span>
         </Attr>
         {r.coords?.alt != null && <Attr k={t.card.alt}>{fill(t.card.altValue, { m: r.coords.alt })}</Attr>}
         {rock && <Attr k={t.card.rock}>{rock}</Attr>}

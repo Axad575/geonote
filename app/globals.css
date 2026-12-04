@@ -496,6 +496,9 @@
 .gn-map {
   font: inherit;
   background: var(--gn-bg);
+  /* Свой слой: z-index панелей и кнопок Leaflet (400–1000) не выходят наружу,
+     и выпадающие меню страницы остаются над картой */
+  isolation: isolate;
 }
 .gn-map .leaflet-control-attribution {
   font-size: 10px;

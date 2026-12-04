@@ -37,6 +37,9 @@ import { SketchThumb } from "./Sketch";
 import { SketchEditor } from "./SketchEditor";
 import { Stereonet } from "./Stereonet";
 import { distanceText, useRecordOrStatus } from "./RecordView";
+import { useCoordFormat } from "@/lib/coord-format-store";
+import { coordText } from "@/lib/geo";
+import { fromWgs84, toWgs84 } from "@/lib/datum";
 
 // ---------- Преобразование запись ⇄ поля формы ----------
 
@@ -45,6 +48,8 @@ const num = (s) => (s === "" || s == null ? null : Number(String(s).replace(",",
 let seq = 0;
 const uid = (p) => `${p}${Date.now().toString(36)}${seq++}`;
 
+const entered = (r) => ((r.datum ?? "wgs84") !== "wgs84" && r.coordsSrc ? r.coordsSrc : r.coords);
+
 function toForm(r, lang) {
   const txt = (v) => localText(v, lang);
   return {
@@ -52,8 +57,9 @@ function toForm(r, lang) {
     type: r.type,
     project: r.project ?? "",
     author: r.author ?? ME,
-    lat: str(r.coords?.lat),
-    lon: str(r.coords?.lon),
+    // В форме — координаты в датуме записи (как их ввёл геолог); r.coords всегда WGS 84
+    lat: str(entered(r)?.lat),
+    lon: str(entered(r)?.lon),
     alt: str(r.coords?.alt),
     acc: str(r.coords?.acc),
     datum: r.datum ?? "wgs84",
@@ -106,7 +112,9 @@ function fromForm(v) {
     type: v.type,
     project: v.project || null,
     author: v.author,
-    coords: lat != null && lon != null ? { lat, lon, acc: num(v.acc), alt: num(v.alt) } : null,
+    // Храним WGS 84; введённые в другом датуме числа — отдельно (lib/datum.js)
+    coords: lat != null && lon != null ? { ...toWgs84(lat, lon, v.datum), acc: num(v.acc), alt: num(v.alt) } : null,
+    coordsSrc: lat != null && lon != null && v.datum !== "wgs84" ? { lat, lon } : null,
     datum: v.datum,
     place: v.place.trim(),
     trackKm: v.type === "route" ? num(v.trackKm) : null,
@@ -167,10 +175,13 @@ export function NewRecordForm(props) {
 }
 
 export function EditRecordForm({ id, ...props }) {
-  const { update, remove } = useRecords();
+  const { update, remove, ready } = useRecords();
   const router = useRouter();
   const { r, status } = useRecordOrStatus(id, props.t, props.lang);
   if (!r) return status;
+  // Пока хранилище не готово, r — копия с сервера (демо-данные без правок пользователя);
+  // форма берёт начальные значения один раз, поэтому ждём настоящую запись
+  if (!ready) return <p className="m-0 p-4 text-muted">{props.t.loading}</p>;
 
   return (
     <RecordForm
@@ -196,6 +207,7 @@ export function EditRecordForm({ id, ...props }) {
 // ---------- Форма ----------
 
 function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing, onSubmit, onDelete }) {
+  const [cf] = useCoordFormat();
   const nameOf = useMemberName(tm);
   const { projects } = useProjects();
   const areas = useProjectAreas();
@@ -300,9 +312,15 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
   const draft = fromForm(v);
   const done = completeness(draft);
 
+  // Карта и GPS дают WGS 84 — в поля пишем в датуме, выбранном в форме
+  const inDatum = (lat, lon, datum) => {
+    const p = fromWgs84(lat, lon, datum);
+    return { lat: p.lat.toFixed(5), lon: p.lon.toFixed(5) };
+  };
+
   // Точка с карты: точность GPS к ней не относится — сбрасываем
   function pickPoint({ lat, lon }) {
-    setV((s) => ({ ...s, lat: lat.toFixed(5), lon: lon.toFixed(5), acc: "" }));
+    setV((s) => ({ ...s, ...inDatum(lat, lon, s.datum), acc: "" }));
     setInvalid((s) => ({ ...s, lat: false, lon: false }));
     setPicking(false);
   }
@@ -315,8 +333,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
         const c = pos.coords;
         setV((s) => ({
           ...s,
-          lat: c.latitude.toFixed(5),
-          lon: c.longitude.toFixed(5),
+          ...inDatum(c.latitude, c.longitude, s.datum),
           acc: String(Math.round(c.accuracy)),
           alt: c.altitude != null ? String(Math.round(c.altitude)) : s.alt,
         }));
@@ -379,7 +396,8 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
   const currentProject = projects.find((p) => p.id === v.project);
   const lat = num(v.lat);
   const lon = num(v.lon);
-  const here = lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+  // Точка в WGS 84 — для карты, района работ и показа в выбранном формате
+  const here = lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? toWgs84(lat, lon, v.datum) : null;
   // Точка вне района работ проекта — только предупреждение, сохранять не мешает
   const area = areas.get(v.project) ?? null;
   const outsideM = area && here && !pointInArea(area.geometry, here.lat, here.lon) ? distanceToAreaM(area.geometry, here.lat, here.lon) : null;
@@ -457,6 +475,13 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
               <Field label={`${fl.lon}${v.type === "route" ? "" : " *"}`}>
                 <input className="gn-input tabular-nums" inputMode="decimal" placeholder="69.24012" aria-invalid={invalid.lon || undefined} {...bind("lon")} />
               </Field>
+              {(cf !== "dd" || v.datum !== "wgs84") && (
+                <Field label={cf === "utm" ? "UTM" : cf === "dms" ? "DMS" : "WGS 84"}>
+                  <output className="gn-input flex items-center tabular-nums text-muted" aria-live="polite">
+                    {here ? coordText(here.lat, here.lon, cf) : "—"}
+                  </output>
+                </Field>
+              )}
               <Field label={fl.datum}>
                 <Select value={v.datum} onChange={set("datum")}>
                   {DATUMS.map((x) => (
@@ -815,7 +840,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 return (
                   <li key={sk.id} className="group relative flex min-w-0 flex-col gap-1">
                     <button type="button" className="block cursor-pointer border-0 bg-transparent p-0" onClick={() => setSketching({ sketch: sk })} aria-label={fill(t.sketch.editN, { name })}>
-                      <SketchThumb sketch={sk} label={name} className="aspect-[4/3]" />
+                      <SketchThumb sketch={sk} label={name} measurements={v.measurements} className="aspect-[4/3]" />
                     </button>
                     <span className="truncate text-[12px]">
                       {name}
@@ -877,7 +902,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 labels={miniLabels(tmap, t.mapAria)}
               />
             </div>
-            <p className={`m-0 mt-1.5 text-[12px] ${picking ? "font-semibold text-accent" : "text-muted"}`}>{picking ? f.pickHint : here ? `${here.lat.toFixed(5)}, ${here.lon.toFixed(5)}` : f.pickEmpty}</p>
+            <p className={`m-0 mt-1.5 text-[12px] ${picking ? "font-semibold text-accent" : "text-muted"}`}>{picking ? f.pickHint : here ? coordText(here.lat, here.lon, cf) : f.pickEmpty}</p>
           </Panel>
           <Panel title={t.completeness}>
             <ul className="m-0 list-none p-0">
@@ -892,7 +917,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
           <p className="gn-panel m-0 p-3 text-muted">{t.offlineNote}</p>
         </aside>
       </form>
-      {sketching && <SketchEditor sketch={sketching.sketch} photos={v.photos} t={t} onSave={saveSketch} onClose={() => setSketching(null)} />}
+      {sketching && <SketchEditor sketch={sketching.sketch} photos={v.photos} samples={v.samples} measurements={v.measurements} t={t} onSave={saveSketch} onClose={() => setSketching(null)} />}
       {viewing != null && v.photos.length > 0 && (
         <PhotoViewer
           photos={v.photos}

@@ -16,8 +16,9 @@ import { ImportDialog } from "./ImportDialog";
 import { LeafletMap } from "./LeafletMap";
 import { LayerDetails, PickCard, RecordCard } from "./MapDetails";
 import { MapSidebar } from "./MapSidebar";
+import { COORD_FORMATS, useCoordFormat } from "@/lib/coord-format-store";
 
-const COORD_MODES = ["dd", "dms", "utm"];
+const COORD_MODES = COORD_FORMATS;
 const NONE = [];
 // Длинные названия своих карт в переключателе подложек укорачиваем
 const shortName = (s) => (s.length > 16 ? `${s.slice(0, 15)}…` : s);
@@ -43,7 +44,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
   const [tool, setTool] = useState("cursor");
   const [pick, setPick] = useState(null);
   const [cursor, setCursor] = useState(null);
-  const [coordMode, setCoordMode] = useState("dd");
+  const [coordMode, setCoordMode] = useCoordFormat(); // общий с настройками
   const [view, setView] = useState(null);
   const [measure, setMeasure] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -174,7 +175,8 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
         </button>
       </div>
 
-      <div className="relative flex min-h-0 flex-1">
+      {/* isolate: панели карты (z 500–900) не перекрывают меню шапки */}
+      <div className="relative isolate flex min-h-0 flex-1">
         <MapSidebar
           open={sideOpen}
           onClose={() => setSideOpen(false)}

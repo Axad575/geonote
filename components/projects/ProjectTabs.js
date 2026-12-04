@@ -15,6 +15,8 @@ import { Segmented } from "@/components/ui/controls";
 import { fill } from "@/lib/i18n/fill";
 import { DEMO_TODAY, dm, dmy, progressOf } from "@/lib/projects";
 import { ME, nowIso } from "@/lib/records";
+import { useCoordFormat } from "@/lib/coord-format-store";
+import { coordText } from "@/lib/geo";
 
 // Вкладки страницы проекта: Задачи, Карта, Файлы, Активность.
 // Изменения (задачи, файлы) передаются наверх через onChange → хранилище проектов.
@@ -202,6 +204,7 @@ export function TasksTab({ p, lang, t, tm, onChange }) {
 // ---------- Карта ----------
 
 export function MapTab({ records, projectId, area, lang, t, types, tmap }) {
+  const [cf] = useCoordFormat();
   const [selected, setSelected] = useState(null);
   // Слои, импортированные на большой карте в этот проект
   const { layers } = useMapLayers();
@@ -235,7 +238,7 @@ export function MapTab({ records, projectId, area, lang, t, types, tmap }) {
                 <span className="text-muted">{types[r.type]}</span>
               </div>
               <span className="text-[12px] text-muted">
-                {r.coords.lat.toFixed(5)}, {r.coords.lon.toFixed(5)}{r.coords.acc != null && ` ±${r.coords.acc}`}
+                {coordText(r.coords.lat, r.coords.lon, cf)}{r.coords.acc != null && ` ±${r.coords.acc}`}
               </span>
             </li>
           ))}
