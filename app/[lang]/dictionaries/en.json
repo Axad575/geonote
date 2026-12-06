@@ -1233,6 +1233,8 @@
     "confirm": "Yes, delete",
     "photosHint": "Photos are stored in this browser until the server is ready. Large shots are resized to 2560 px.",
     "pickHint": "Click the map where the point is",
+    "pickTitle": "Point on the map",
+    "pickApply": "Apply",
     "pickEmpty": "Take coordinates from GPS or pick them on the map",
     "addRock": "+ Add rock",
     "rockN": "Rock {n}",

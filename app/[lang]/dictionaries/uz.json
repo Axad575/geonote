@@ -1233,6 +1233,8 @@
     "confirm": "Ha, oʻchirish",
     "photosHint": "Fotolar shu brauzerda saqlanadi (server paydo bo'lguncha). Katta suratlar 2560 px gacha siqiladi.",
     "pickHint": "Xaritada nuqta joyini bosing",
+    "pickTitle": "Xaritadagi nuqta",
+    "pickApply": "Qoʻllash",
     "pickEmpty": "Koordinatalarni GPS dan oling yoki xaritada koʻrsating",
     "addRock": "+ Tog' jinsi qo'shish",
     "rockN": "Tog' jinsi {n}",

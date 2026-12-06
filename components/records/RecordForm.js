@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemberName } from "@/lib/workspace-store";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FormError } from "@/components/auth/FormError";
 import { Panel } from "@/components/ui/Panel";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
@@ -35,6 +35,7 @@ import { useRecords } from "@/lib/records-store";
 import { PhotoThumb, PhotoViewer, isImage, removePhotoFiles, savePhoto, sizeText } from "./Photos";
 import { SketchThumb } from "./Sketch";
 import { SketchEditor } from "./SketchEditor";
+import { PickPointDialog } from "./PickPointDialog";
 import { Stereonet } from "./Stereonet";
 import { distanceText, useRecordOrStatus } from "./RecordView";
 import { useCoordFormat } from "@/lib/coord-format-store";
@@ -216,8 +217,8 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
   const [error, setError] = useState(null);
   const [invalid, setInvalid] = useState({});
   const [gps, setGps] = useState(null); // null | "busy" | текст ошибки
-  const [picking, setPicking] = useState(false); // «Указать на карте»: следующий щелчок по карте ставит точку
-  const mapBox = useRef(null);
+  const [picking, setPicking] = useState(false); // «Указать на карте»: открыто окно выбора точки
+  const closePicking = useCallback(() => setPicking(false), []);
   const [uploading, setUploading] = useState(0);
   const [photoError, setPhotoError] = useState(null);
   const [dragOver, setDragOver] = useState(false);
@@ -512,15 +513,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 <button type="button" className="gn-btn" onClick={locate} disabled={gps === "busy"}>
                   {gps === "busy" ? f.gpsBusy : f.fromGps}
                 </button>
-                <button
-                  type="button"
-                  className={`gn-btn ${picking ? "border-accent bg-accent-soft text-text" : ""}`}
-                  aria-pressed={picking}
-                  onClick={() => {
-                    setPicking((x) => !x);
-                    mapBox.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-                  }}
-                >
+                <button type="button" className="gn-btn" aria-haspopup="dialog" onClick={() => setPicking(true)}>
                   {f.pickOnMap}
                 </button>
               </div>
@@ -889,20 +882,18 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
 
         <aside className="flex w-full flex-none flex-col gap-3 lg:sticky lg:top-16 lg:w-[280px]">
           <Panel title={t.position}>
-            <div ref={mapBox}>
-              <MiniMap
-                records={neighbours}
-                project={v.project || null}
-                area={area}
-                pick={here}
-                onPick={picking ? pickPoint : undefined}
-                height={220}
-                // Охват меняется при смене проекта и когда точка уходит далеко (> ~1 км)
-                fitKey={`${v.project}|${here ? `${here.lat.toFixed(2)},${here.lon.toFixed(2)}` : ""}`}
-                labels={miniLabels(tmap, t.mapAria)}
-              />
-            </div>
-            <p className={`m-0 mt-1.5 text-[12px] ${picking ? "font-semibold text-accent" : "text-muted"}`}>{picking ? f.pickHint : here ? coordText(here.lat, here.lon, cf) : f.pickEmpty}</p>
+            {/* Превью: точку ставят в окне «Указать на карте» */}
+            <MiniMap
+              records={neighbours}
+              project={v.project || null}
+              area={area}
+              pick={here}
+              height={220}
+              // Охват меняется при смене проекта и когда точка уходит далеко (> ~1 км)
+              fitKey={`${v.project}|${here ? `${here.lat.toFixed(2)},${here.lon.toFixed(2)}` : ""}`}
+              labels={miniLabels(tmap, t.mapAria)}
+            />
+            <p className="m-0 mt-1.5 text-[12px] text-muted">{here ? coordText(here.lat, here.lon, cf) : f.pickEmpty}</p>
           </Panel>
           <Panel title={t.completeness}>
             <ul className="m-0 list-none p-0">
@@ -917,6 +908,19 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
           <p className="gn-panel m-0 p-3 text-muted">{t.offlineNote}</p>
         </aside>
       </form>
+      {picking && (
+        <PickPointDialog
+          initial={here}
+          records={neighbours}
+          project={v.project || null}
+          area={area}
+          cf={cf}
+          f={f}
+          labels={miniLabels(tmap, t.mapAria)}
+          onApply={pickPoint}
+          onClose={closePicking}
+        />
+      )}
       {sketching && <SketchEditor sketch={sketching.sketch} photos={v.photos} samples={v.samples} measurements={v.measurements} t={t} onSave={saveSketch} onClose={() => setSketching(null)} />}
       {viewing != null && v.photos.length > 0 && (
         <PhotoViewer
