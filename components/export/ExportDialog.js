@@ -15,7 +15,8 @@ import { TitleBlock } from "./PrintKit";
 // target — запись или проект; records — что выгружать; ctx = { types, projectLabel, nameOf }
 // title, subtitle — для предпросмотра шапки; name — имя файлов
 
-const DATA = ["csv", "csvMeasurements", "geojson", "kml", "gpx", "json"];
+// Образцы, разрез и колонка скважины — только когда в выгрузке есть что выгружать (DATA_FORMATS[x].when)
+const DATA = ["csv", "csvMeasurements", "csvSamples", "csvIntervals", "svgLog", "geojson", "kml", "gpx", "json"];
 
 function Field({ label, children, className = "" }) {
   return (
@@ -61,7 +62,8 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
   const [appr, setAppr] = useState("");
   const [error, setError] = useState("");
 
-  const formats = printable ? ["pdf", ...DATA] : DATA;
+  const data = DATA.filter((x) => !DATA_FORMATS[x].when || DATA_FORMATS[x].when(records, kind));
+  const formats = printable ? ["pdf", ...data] : data;
   const owner = localText(current?.name, lang) || account?.name || tx.personal;
   // Дата выпуска считается в момент открытия формы — это обработчик, не рендер сервера
   const [today] = useState(() => isoDay(nowIso()));

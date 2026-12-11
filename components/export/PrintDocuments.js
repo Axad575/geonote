@@ -9,6 +9,7 @@ import { coordText, ddText, docNumber, extentOf, isoDateTime, isoDay, readPrintO
 import { projectDescription, projectName } from "@/lib/projects";
 import { useProjectAreas, useProjects } from "@/lib/projects-store";
 import { localText } from "@/lib/records";
+import { sampleDetails } from "@/lib/record-types";
 import { useRecords } from "@/lib/records-store";
 import { useMemberName, useWorkspace } from "@/lib/workspace-store";
 import { Empty, KeyValues, PrintScheme, PrintShell, usePrintBase, PrintStatus, Section, Signatures, TitleBlock } from "./PrintKit";
@@ -284,7 +285,7 @@ export function ProjectPrint({ id, lang, d }) {
                     <td>{s.record}</td>
                     <td>{t.sampleKinds[s.kind]}</td>
                     <td>{t.analyses[s.analysis]}</td>
-                    <td>{s.note || "—"}</td>
+                    <td>{sampleDetails(s, t, lang) || "—"}</td>
                   </tr>
                 ))}
               </tbody>

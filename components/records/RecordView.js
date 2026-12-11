@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemberName } from "@/lib/workspace-store";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 import { Panel, Tag } from "@/components/ui/Panel";
 import { DocCover } from "@/components/library/DocCover";
 import { ExportDialog } from "@/components/export/ExportDialog";
@@ -19,6 +19,8 @@ import { memberName } from "@/lib/workspaces";
 import { PhotoThumb, PhotoViewer } from "./Photos";
 import { SketchThumb, SketchViewer } from "./Sketch";
 import { Stereonet } from "./Stereonet";
+import { AttitudeInfo, Lithology, MeasureStats, SamplesTable, WellInfo, samplesCaption } from "./TypeSections";
+import { completenessKeys, layoutOf, needsTrueAz, samplesStats, trueAz } from "@/lib/record-types";
 import { useCoordFormat } from "@/lib/coord-format-store";
 import { coordText, dms } from "@/lib/geo";
 import { durationMin, durationText, isRoute, pointLabel, routeLabel, routeLine, routePoints } from "@/lib/routes";
@@ -132,6 +134,139 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
   const area = areas.get(r.project) ?? null;
   const outsideM = area && r.coords && !pointInArea(area.geometry, r.coords.lat, r.coords.lon) ? distanceToAreaM(area.geometry, r.coords.lat, r.coords.lon) : null;
 
+  // ---------- Разделы по типу записи (lib/record-types LAYOUT) ----------
+  const attitude = r.type === "attitude";
+  const showTrue = attitude && needsTrueAz(r);
+  const rockPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.rock}`}>
+      {r.layers != null && (
+        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2 md:grid-cols-4">
+          <Def label={f.layers}>{r.layers}</Def>
+        </dl>
+      )}
+      {(rocks.length ? rocks : [{ id: "none" }]).map((d, i) => (
+        <dl key={d.id} className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider py-2 md:grid-cols-4">
+          <Def label={rocks.length > 1 ? fill(t.rockN, { n: i + 1 }) : f.rock} wide>
+            {txt(d.name) && (
+              <>
+                <b>{txt(d.name)}</b>
+                {d.share != null && <span className="text-muted"> · {d.share}%</span>}
+              </>
+            )}
+          </Def>
+          <Def label={f.color}>{txt(d.color)}</Def>
+          <Def label={f.grain}>{d.grain && t.grains[d.grain]}</Def>
+          <Def label={f.texture}>{d.texture && t.textures[d.texture]}</Def>
+          <Def label={f.weathering}>{d.weathering && t.weathering[d.weathering]}</Def>
+          <Def label={f.minerals}>{txt(d.minerals)}</Def>
+          <Def label={f.alteration}>{txt(d.alteration)}</Def>
+          <Def label={f.fossils}>{txt(d.fossils)}</Def>
+        </dl>
+      ))}
+    </Panel>
+  );
+
+  const measurementsPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.measurements}`}>
+      {attitude && <AttitudeInfo r={r} t={t} lang={lang} />}
+      {r.measurements.length ? (
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
+          <div className="min-w-0 flex-1 overflow-x-auto">
+            <table className="gn-table">
+              <thead>
+                <tr>
+                  {["n", "el", "az", ...(showTrue ? ["trueAz"] : []), "dip", "quality", "note"].map((c) => (
+                    <th key={c} scope="col">
+                      {c === "trueAz" ? t.attitude.trueAz : t.mCols[c]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {r.measurements.map((m, i) => (
+                  <tr key={m.id} className="cursor-default" onMouseEnter={() => setHoverM(m.id)} onMouseLeave={() => setHoverM(null)}>
+                    <td className="text-muted">{i + 1}</td>
+                    <td className="whitespace-nowrap">
+                      <b>{m.el}</b> <span className="text-muted">{t.elements[elementKind(m.el)]}</span>
+                    </td>
+                    <td className="tabular-nums">{m.az == null ? "—" : String(m.az).padStart(3, "0")}</td>
+                    {showTrue && <td className="tabular-nums text-muted">{m.az == null ? "—" : String(Math.round(trueAz(m.az, r.declination))).padStart(3, "0")}</td>}
+                    <td className="tabular-nums">{m.dip == null ? "—" : `${m.dip}°`}</td>
+                    <td>{t.qualities[m.quality]}</td>
+                    <td className="text-muted">{m.note || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {attitude && <MeasureStats measurements={r.measurements} t={t} lang={lang} />}
+          </div>
+          <figure className={`m-0 flex flex-col items-center gap-1 ${attitude ? "xl:w-[250px]" : "xl:w-[190px]"}`}>
+            <Stereonet measurements={r.measurements} label={t.stereonet} highlight={hoverM} size={attitude ? 240 : 170} />
+            <figcaption className="text-center text-[11px] text-muted">{t.stereoHint}</figcaption>
+          </figure>
+        </div>
+      ) : (
+        <p className="m-0 border-t border-divider pt-2 text-muted">{t.noMeasurements}</p>
+      )}
+    </Panel>
+  );
+
+  // Образцы — подробной таблицей у всех типов; у скважины ещё и глубина
+  const samplesPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.samples}`} action={r.samples.length > 0 && <span className="text-[12px] text-muted">{samplesCaption(samplesStats(r.samples), t, lang)}</span>}>
+      {r.samples.length ? <SamplesTable samples={r.samples} well={r.type === "well"} t={t} lang={lang} /> : <p className="m-0 border-t border-divider pt-2 text-muted">{t.noSamples}</p>}
+    </Panel>
+  );
+
+  const photosPanel = () => (
+    <Panel title={t.sections.photos}>
+      {r.photos.length ? (
+        <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4 xl:grid-cols-6">
+          {r.photos.map((ph, i) => (
+            <li key={ph.id} className="min-w-0">
+              <button type="button" className="block w-full cursor-zoom-in border-0 bg-transparent p-0 text-left font-[inherit] text-inherit" onClick={() => setViewing(i)}>
+                <PhotoThumb photo={ph} alt={txt(ph.caption) || `${t.photo} ${i + 1}`} fallback={txt(ph.caption) || i + 1} className="aspect-[4/3]" />
+                {ph.file && txt(ph.caption) && <span className="mt-1 block truncate text-[12px] text-muted">{txt(ph.caption)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 border-t border-divider pt-2 text-muted">{t.noPhotos}</p>
+      )}
+    </Panel>
+  );
+
+  const panels = {
+    rock: rockPanel,
+    measurements: measurementsPanel,
+    samples: samplesPanel,
+    well: (n) => (
+      <Panel title={`${n} · ${t.sections.well}`}>
+        <WellInfo r={r} t={t} lang={lang} />
+      </Panel>
+    ),
+    lithology: (n) => (
+      <Panel title={`${n} · ${t.sections.lithology}`} action={r.intervals?.length > 0 && <span className="text-[12px] text-muted">{fill(t.well.intervalsCount, { n: r.intervals.length })}</span>}>
+        <Lithology r={r} t={t} lang={lang} />
+      </Panel>
+    ),
+  };
+  // В просмотре у образца замеры — только если они есть; у скважины — тоже (старые записи)
+  const layout = layoutOf(r.type).filter((b) => !(b === "measurements" && r.type === "sample" && !r.measurements.length));
+  if (r.type === "well" && r.measurements.length) layout.splice(2, 0, "measurements");
+  let no = 1;
+  const section = (k) => <Fragment key={k}>{k === "photos" ? photosPanel() : panels[k](++no)}</Fragment>;
+  const typeSections = layout.map((b) =>
+    Array.isArray(b) ? (
+      <div key={b.join()} className="flex flex-col gap-3 md:flex-row md:items-start">
+        {b.map(section)}
+      </div>
+    ) : (
+      section(b)
+    )
+  );
+
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 px-4 pt-4">
@@ -185,7 +320,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
             target={r}
             records={[r]}
             area={area}
-            ctx={{ types, nameOf, projectLabel }}
+            ctx={{ types, nameOf, projectLabel, well: t.well }}
             title={`${r.id} · ${types[r.type]}`}
             subtitle={[r.project && projectLabel(r.project), fullDate(r.date)].filter(Boolean).join(" · ")}
             name={r.id}
@@ -202,7 +337,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
         <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
           <Panel title={`1 · ${route ? rt.title : t.sections.station}`}>
             <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2 md:grid-cols-4">
-              <Def label={route ? rt.start : f.date}>{fullDate(r.date)}</Def>
+              <Def label={route ? rt.start : r.type === "well" ? t.well.start : f.date}>{fullDate(r.date)}</Def>
               <Def label={f.author}>{nameOf(r.author)}</Def>
               <Def label={f.project}>{r.project && projectLabel(r.project)}</Def>
               <Def label={f.type}>{types[r.type]}</Def>
@@ -272,115 +407,9 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
             />
           )}
 
-          {!route && (
-          <>
+          {typeSections}
 
-          <Panel title={`2 · ${t.sections.rock}`}>
-            {r.layers != null && (
-              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2 md:grid-cols-4">
-                <Def label={f.layers}>{r.layers}</Def>
-              </dl>
-            )}
-            {(rocks.length ? rocks : [{ id: "none" }]).map((d, i) => (
-              <dl key={d.id} className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider py-2 md:grid-cols-4">
-                <Def label={rocks.length > 1 ? fill(t.rockN, { n: i + 1 }) : f.rock} wide>
-                  {txt(d.name) && (
-                    <>
-                      <b>{txt(d.name)}</b>
-                      {d.share != null && <span className="text-muted"> · {d.share}%</span>}
-                    </>
-                  )}
-                </Def>
-                <Def label={f.color}>{txt(d.color)}</Def>
-                <Def label={f.grain}>{d.grain && t.grains[d.grain]}</Def>
-                <Def label={f.texture}>{d.texture && t.textures[d.texture]}</Def>
-                <Def label={f.weathering}>{d.weathering && t.weathering[d.weathering]}</Def>
-                <Def label={f.minerals}>{txt(d.minerals)}</Def>
-                <Def label={f.alteration}>{txt(d.alteration)}</Def>
-                <Def label={f.fossils}>{txt(d.fossils)}</Def>
-              </dl>
-            ))}
-          </Panel>
-
-          <Panel title={`3 · ${t.sections.measurements}`}>
-            {r.measurements.length ? (
-              <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
-                <div className="min-w-0 flex-1 overflow-x-auto">
-                  <table className="gn-table">
-                    <thead>
-                      <tr>
-                        {["n", "el", "az", "dip", "quality", "note"].map((c) => (
-                          <th key={c} scope="col">
-                            {t.mCols[c]}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {r.measurements.map((m, i) => (
-                        <tr key={m.id} className="cursor-default" onMouseEnter={() => setHoverM(m.id)} onMouseLeave={() => setHoverM(null)}>
-                          <td className="text-muted">{i + 1}</td>
-                          <td className="whitespace-nowrap">
-                            <b>{m.el}</b> <span className="text-muted">{t.elements[elementKind(m.el)]}</span>
-                          </td>
-                          <td className="tabular-nums">{m.az == null ? "—" : String(m.az).padStart(3, "0")}</td>
-                          <td className="tabular-nums">{m.dip == null ? "—" : `${m.dip}°`}</td>
-                          <td>{t.qualities[m.quality]}</td>
-                          <td className="text-muted">{m.note || "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <figure className="m-0 flex flex-col items-center gap-1 xl:w-[190px]">
-                  <Stereonet measurements={r.measurements} label={t.stereonet} highlight={hoverM} />
-                  <figcaption className="text-center text-[11px] text-muted">{t.stereoHint}</figcaption>
-                </figure>
-              </div>
-            ) : (
-              <p className="m-0 border-t border-divider pt-2 text-muted">{t.noMeasurements}</p>
-            )}
-          </Panel>
-
-          </>
-          )}
-
-          <div className="flex flex-col gap-3 md:flex-row md:items-start">
-            {!route && (
-            <Panel title={`4 · ${t.sections.samples}`} className="min-w-0 flex-1">
-              {r.samples.length ? (
-                <ul className="m-0 list-none p-0">
-                  {r.samples.map((s) => (
-                    <li key={s.id} className="border-t border-divider py-[7px]">
-                      <b>{s.id}</b> · {t.sampleKinds[s.kind]} · <span className="text-muted">{t.analyses[s.analysis]}</span>
-                      {s.note && <span className="block text-[12px] text-muted">{s.note}</span>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="m-0 border-t border-divider pt-2 text-muted">{t.noSamples}</p>
-              )}
-            </Panel>
-            )}
-            <Panel title={t.sections.photos} className="min-w-0 flex-[1.2]">
-              {r.photos.length ? (
-                <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
-                  {r.photos.map((ph, i) => (
-                    <li key={ph.id} className="min-w-0">
-                      <button type="button" className="block w-full cursor-zoom-in border-0 bg-transparent p-0 text-left font-[inherit] text-inherit" onClick={() => setViewing(i)}>
-                        <PhotoThumb photo={ph} alt={txt(ph.caption) || `${t.photo} ${i + 1}`} fallback={txt(ph.caption) || i + 1} className="aspect-[4/3]" />
-                        {ph.file && txt(ph.caption) && <span className="mt-1 block truncate text-[12px] text-muted">{txt(ph.caption)}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="m-0 border-t border-divider pt-2 text-muted">{t.noPhotos}</p>
-              )}
-            </Panel>
-          </div>
-
-          <Panel title={route ? `3 · ${rt.summary}` : `5 · ${t.sections.summary}`}>
+          <Panel title={route ? `3 · ${rt.summary}` : `${no + 1} · ${t.sections.summary}`}>
             <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2">
               {!route && <Def label={f.unit}>{txt(r.unit)}</Def>}
               {!route && <Def label={f.contacts}>{txt(r.contacts)}</Def>}
@@ -511,15 +540,8 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
 
           <Panel title={t.completeness}>
             <ul className="m-0 list-none p-0">
-              {[
-                ["station", done.station],
-                ["rock", done.rock],
-                ["measurements", done.measurements],
-                ["samples", done.samples],
-                ["photos", done.photos],
-                ["summary", done.summary],
-              ]
-                .filter(([k]) => !route || ["station", "photos", "summary"].includes(k))
+              {completenessKeys(r.type)
+                .map((k) => [k, done[k]])
                 .map(([k, v]) => (
                 <li key={k} className="flex justify-between border-t border-divider py-[7px]">
                   <span>{route ? (k === "station" ? rt.title : k === "summary" ? rt.summary : t.sections[k]) : t.sections[k]}</span>

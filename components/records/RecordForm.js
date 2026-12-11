@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemberName } from "@/lib/workspace-store";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { FormError } from "@/components/auth/FormError";
 import { Panel } from "@/components/ui/Panel";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
@@ -12,7 +12,6 @@ import { fill } from "@/lib/i18n/fill";
 import { projectName } from "@/lib/projects";
 import { useProjectAreas, useProjects } from "@/lib/projects-store";
 import {
-  ANALYSES,
   DATUMS,
   ELEMENTS,
   GRAINS,
@@ -20,7 +19,6 @@ import {
   QUALITIES,
   ROCK_FIELDS,
   RECORD_TYPES,
-  SAMPLE_KINDS,
   TEXTURES,
   WEATHERING,
   completeness,
@@ -39,6 +37,9 @@ import { PickPointDialog } from "./PickPointDialog";
 import { TrackDialog } from "./TrackDialog";
 import { isRoute, kmOf, lineLengthM, nextPointNo, nextRouteNo, parseTrack, pointLabel, pointRowFromRecord, routeLabel, routeLine, routePoints, rowCoords, rowsLine } from "@/lib/routes";
 import { RoutePointsEditor } from "./RoutePointsEditor";
+import { Field, RemoveButton, Select, SuggestInput } from "./FormBits";
+import { AttitudeSetup, IntervalsEditor, SamplesEditor, WellSetup, samplesCaption } from "./TypeSections";
+import { attitudeDefaults, badInterval, completenessKeys, intervalsSummary, layoutOf, samplesStats, saveAttitudeDefaults } from "@/lib/record-types";
 import { Stereonet } from "./Stereonet";
 import { distanceText, useRecordOrStatus } from "./RecordView";
 import { useCoordFormat } from "@/lib/coord-format-store";
@@ -82,6 +83,22 @@ function toForm(r, lang) {
     routePoint: str(r.routePoint),
     interval: txt(r.interval),
     layers: str(r.layers),
+    // Замер
+    instrument: r.instrument ?? "",
+    declination: str(r.declination),
+    azRef: r.azRef ?? "magnetic",
+    // Скважина
+    wellNo: r.wellNo ?? "",
+    drillMethod: r.drillMethod ?? "",
+    rig: txt(r.rig),
+    diameter: str(r.diameter),
+    incl: str(r.incl),
+    wellAz: str(r.wellAz),
+    depthPlan: str(r.depthPlan),
+    depth: str(r.depth),
+    waterFound: str(r.waterFound),
+    waterLevel: str(r.waterLevel),
+    intervals: (r.intervals ?? []).map((x) => ({ id: x.id, from: str(x.from), to: str(x.to), rock: txt(x.rock), desc: txt(x.desc), recovery: str(x.recovery) })),
     rocks: (() => {
       const list = recordRocks(r).map((x) => ({
         id: x.id ?? uid("rk"),
@@ -98,7 +115,18 @@ function toForm(r, lang) {
       return list.length ? list : [emptyRock()];
     })(),
     measurements: r.measurements.map((m) => ({ ...m, az: str(m.az), dip: str(m.dip) })),
-    samples: r.samples.map((s) => ({ ...s })),
+    samples: r.samples.map((s) => ({
+      ...s,
+      note: txt(s.note),
+      method: s.method ?? "",
+      status: s.status ?? "taken",
+      weight: str(s.weight),
+      length: str(s.length),
+      from: str(s.from),
+      to: str(s.to),
+      lab: txt(s.lab),
+      result: txt(s.result),
+    })),
     photos: r.photos.map((p) => ({ ...p, caption: txt(p.caption) })),
     sketches: (r.sketches ?? []).map((s) => ({ ...s })),
     unit: txt(r.unit),
@@ -109,6 +137,15 @@ function toForm(r, lang) {
 
 function fromForm(v) {
   const route = v.type === "route";
+  const well = v.type === "well";
+  const attitude = v.type === "attitude";
+  // Интервалы разреза скважины: пустые строки не сохраняем, порядок — по глубине
+  const intervals = well
+    ? v.intervals
+        .map((x) => ({ id: x.id, from: num(x.from), to: num(x.to), rock: x.rock.trim(), desc: x.desc.trim(), recovery: num(x.recovery) }))
+        .filter((x) => x.from != null || x.to != null || x.rock)
+        .sort((a, b) => (a.from ?? 0) - (b.from ?? 0))
+    : null;
   const track = route && v.track.length >= 2 ? v.track : null;
   // Линия маршрута: трек, если его задали, иначе — по точкам маршрута
   const byPoints = route ? rowsLine(v.points) : [];
@@ -146,20 +183,46 @@ function fromForm(v) {
     trackKm: route ? (track ? kmOf(track) : byPoints.length >= 2 ? kmOf(byPoints) : num(v.trackKm)) : null,
     track,
     routeNo: route ? v.routeNo.trim() || null : null,
-    endDate: route ? v.endDate || null : null,
+    endDate: route || well ? v.endDate || null : null,
     crew: route ? v.crew.trim() : null,
     goal: route ? v.goal.trim() : null,
     weather: route ? v.weather.trim() : null,
     routeId: !route && v.routeId ? v.routeId : null,
     routePoint: !route && v.routeId ? num(v.routePoint) : null,
     interval: !route && v.routeId ? v.interval.trim() : null,
-    layers: v.type === "well" ? num(v.layers) : null,
-    rocks,
+    // У скважины число слоёв — по интервалам (у старых записей — введённое)
+    layers: well ? intervals.length || num(v.layers) : null,
+    instrument: attitude ? v.instrument || null : null,
+    declination: attitude ? num(v.declination.replace("−", "-")) : null,
+    azRef: attitude ? v.azRef : null,
+    wellNo: well ? v.wellNo.trim() || null : null,
+    drillMethod: well ? v.drillMethod || null : null,
+    rig: well ? v.rig.trim() : null,
+    diameter: well ? num(v.diameter) : null,
+    incl: well ? num(v.incl) : null,
+    wellAz: well && num(v.incl) !== 90 ? num(v.wellAz) : null,
+    depthPlan: well ? num(v.depthPlan) : null,
+    depth: well ? num(v.depth) : null,
+    waterFound: well ? num(v.waterFound) : null,
+    waterLevel: well ? num(v.waterLevel) : null,
+    intervals,
+    // У скважины породы — в интервалах разреза
+    rocks: well ? [] : rocks,
     // Сводка для списков, поиска и карты: названия всех пород, описание первой
-    rock: rocksSummary(rocks),
-    details: first,
+    rock: well ? intervalsSummary(intervals) : rocksSummary(rocks),
+    details: well ? {} : first,
     measurements: v.measurements.map((m) => ({ ...m, az: num(m.az), dip: num(m.dip), note: m.note.trim() })),
-    samples: v.samples.map((s) => ({ ...s, note: s.note.trim() })),
+    samples: v.samples.map((s) => ({
+      ...s,
+      note: s.note.trim(),
+      method: s.method || null,
+      weight: num(s.weight),
+      length: num(s.length),
+      from: well ? num(s.from) : null,
+      to: well ? num(s.to) : null,
+      lab: s.lab.trim(),
+      result: s.result.trim(),
+    })),
     photos: v.photos.map((p) => ({ ...p, caption: p.caption.trim() })),
     sketches: v.sketches,
     unit: v.unit.trim(),
@@ -235,9 +298,12 @@ export function NewRecordForm(props) {
   const lat = Number(params.get("lat"));
   const lon = Number(params.get("lon"));
   const coords = params.get("lat") && params.get("lon") && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, acc: null, alt: null } : null;
+  // Новый замер: прибор и склонение — как в прошлом (в поле они почти не меняются)
+  const att = type === "attitude" ? attitudeDefaults() : null;
   const initial = toForm(
     {
       ...EMPTY_RECORD,
+      ...(att && { instrument: att.instrument, azRef: att.azRef, declination: att.declination }),
       type,
       date: nowIso(),
       project,
@@ -254,6 +320,7 @@ export function NewRecordForm(props) {
       key={`${id}-${project ?? ""}-${coords ? `${lat},${lon}` : ""}-${route?.id ?? type}`}
       id={id}
       initial={initial}
+      remembered={Boolean(att)}
       onSubmit={(data, draft, points) => {
         const id = create({ ...data, draft });
         // Маршрут сохраняется вместе с точками: каждая — отдельная запись
@@ -312,7 +379,7 @@ export function EditRecordForm({ id, ...props }) {
 
 // ---------- Форма ----------
 
-function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing, onSubmit, onDelete }) {
+function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing, remembered, onSubmit, onDelete }) {
   const [cf] = useCoordFormat();
   const nameOf = useMemberName(tm);
   const { projects } = useProjects();
@@ -460,6 +527,8 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
     return `S-${recNo}-${v.samples.length + 1}`;
   };
 
+  const newSample = () => ({ id: nextSampleId(), kind: v.type === "well" ? "ore" : "rock", method: v.type === "well" ? "core" : "", analysis: "none", status: "taken", weight: "", length: "", from: "", to: "", lab: "", result: "", note: "" });
+
   const activeProjects = projects.filter((p) => p.status !== "archived" || p.id === v.project);
   const draft = fromForm(v);
   const done = completeness(draft);
@@ -536,6 +605,15 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
       if (i >= 0) {
         err = fill(f.errMeasure, { n: i + 1 });
         bad[`m-${v.measurements[i].id}`] = true;
+      } else if (v.type === "attitude" && v.declination.trim() !== "" && !(Math.abs(num(v.declination.replace("−", "-"))) <= 30)) {
+        err = t.attitude.errDeclination;
+        bad.declination = true;
+      } else if (v.type === "well") {
+        const j = badInterval(v.intervals, num);
+        if (j >= 0) {
+          err = fill(t.well.errInterval, { n: j + 1 });
+          bad.intervals = new Set([v.intervals[j].id]);
+        }
       }
     }
     if (!err && uploading) err = f.photoWait;
@@ -548,6 +626,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
     const before = [...initial.photos, ...initial.sketches, ...initial.sketches.map((x) => ({ file: x.photo }))];
     removePhotoFiles(before.filter((p) => p.file && !kept.has(p.file)));
     added.current.clear();
+    if (v.type === "attitude") saveAttitudeDefaults(fromForm(v));
     // Номер маршрута и точки, если их не ввели, — следующие по порядку
     onSubmit(
       fromForm({
@@ -591,6 +670,295 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
     )),
   ];
 
+  // ---------- Разделы по типу записи (lib/record-types LAYOUT) ----------
+  const rockPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.rock}`} action={v.rocks.length > 1 && <span className="text-[12px] text-muted">{fill(f.rocksCount, { n: v.rocks.length })}</span>}>
+      <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
+        {v.rocks.map((x, i) => {
+          const label = fill(f.rockN, { n: i + 1 });
+          return (
+            <li key={x.id} className={v.rocks.length > 1 ? "rounded-[var(--radius-control)] border border-divider p-2.5" : ""}>
+              {v.rocks.length > 1 && (
+                <div className="mb-2 flex items-center gap-2">
+                  <b className="text-[12px]">{label}</b>
+                  {x.name && <span className="min-w-0 truncate text-muted">· {x.name}</span>}
+                  <span className="flex-1" />
+                  <RemoveButton label={fill(f.removeRow, { what: label })} onClick={() => removeRow("rocks", x.id)} />
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+                <Field label={fl.rock} className="col-span-2">
+                  <SuggestInput value={x.name} onChange={setRock(x.id, "name")} options={f.rockSuggestions} placeholder={f.rockPlaceholder} openLabel={f.rockList} />
+                </Field>
+                <Field label={f.rockShare}>
+                  <input className="gn-input tabular-nums" inputMode="numeric" placeholder={f.rockSharePlaceholder} {...bindRock(x, "share")} />
+                </Field>
+                <Field label={fl.color}>
+                  <input className="gn-input" placeholder={f.colorPlaceholder} {...bindRock(x, "color")} />
+                </Field>
+                <Field label={fl.grain}>
+                  <Select value={x.grain} onChange={setRock(x.id, "grain")}>
+                    {opt(GRAINS, t.grains)}
+                  </Select>
+                </Field>
+                <Field label={fl.texture}>
+                  <Select value={x.texture} onChange={setRock(x.id, "texture")}>
+                    {opt(TEXTURES, t.textures)}
+                  </Select>
+                </Field>
+                <Field label={fl.weathering} className="col-span-2">
+                  <Select value={x.weathering} onChange={setRock(x.id, "weathering")}>
+                    {opt(WEATHERING, t.weathering)}
+                  </Select>
+                </Field>
+                <Field label={fl.minerals} className="col-span-2">
+                  <input className="gn-input" placeholder={f.mineralsPlaceholder} {...bindRock(x, "minerals")} />
+                </Field>
+                <Field label={fl.alteration} className="col-span-2">
+                  <input className="gn-input" placeholder={f.alterationPlaceholder} {...bindRock(x, "alteration")} />
+                </Field>
+                <Field label={fl.fossils} className="col-span-full">
+                  <input className="gn-input" placeholder={f.fossilsPlaceholder} {...bindRock(x, "fossils")} />
+                </Field>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <button type="button" className="gn-btn mt-2" onClick={() => set("rocks")([...v.rocks, emptyRock()])}>
+        {f.addRock}
+      </button>
+    </Panel>
+  );
+
+  const measurementsPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.measurements}`}>
+      {v.type === "attitude" && <AttitudeSetup v={v} bind={bind} set={set} t={t} f={f} invalid={invalid.declination} remembered={remembered && !editing} />}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
+        <div className="min-w-0 flex-1">
+          {v.measurements.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="gn-table min-w-[660px]">
+                <thead>
+                  <tr>
+                    {["n", "el", "az", "dip", "quality", "note"].map((c) => (
+                      <th key={c} scope="col" className="px-1.5">
+                        {t.mCols[c]}
+                      </th>
+                    ))}
+                    <th scope="col" className="px-1.5">
+                      <span className="sr-only">×</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {v.measurements.map((m, i) => {
+                    const bad = invalid[`m-${m.id}`];
+                    const label = `${t.mCols.n}${i + 1}`;
+                    return (
+                      <tr key={m.id} className="cursor-default hover:bg-transparent">
+                        <td className="px-1.5 pt-3 text-muted">{i + 1}</td>
+                        <td className="px-1.5">
+                          <Select className="min-w-[170px]" value={m.el} onChange={(val) => setRow("measurements", m.id, { el: val })} label={`${t.mCols.el} ${label}`}>
+                            {ELEMENTS.map((x) => (
+                              <option key={x} value={x}>
+                                {x} · {t.elements[elementKind(x)]}
+                              </option>
+                            ))}
+                          </Select>
+                        </td>
+                        <td className="px-1.5">
+                          <input
+                            className="gn-input w-[70px] tabular-nums"
+                            inputMode="numeric"
+                            aria-label={`${t.mCols.az} ${label}`}
+                            aria-invalid={bad || undefined}
+                            value={m.az}
+                            onChange={(e) => setRow("measurements", m.id, { az: e.target.value })}
+                          />
+                        </td>
+                        <td className="px-1.5">
+                          <input
+                            className="gn-input w-[60px] tabular-nums"
+                            inputMode="numeric"
+                            aria-label={`${t.mCols.dip} ${label}`}
+                            aria-invalid={bad || undefined}
+                            value={m.dip}
+                            onChange={(e) => setRow("measurements", m.id, { dip: e.target.value })}
+                          />
+                        </td>
+                        <td className="px-1.5">
+                          <Select className="min-w-[120px]" value={m.quality} onChange={(val) => setRow("measurements", m.id, { quality: val })} label={`${t.mCols.quality} ${label}`}>
+                            {QUALITIES.map((x) => (
+                              <option key={x} value={x}>
+                                {t.qualities[x]}
+                              </option>
+                            ))}
+                          </Select>
+                        </td>
+                        <td className="px-1.5">
+                          <input
+                            className="gn-input min-w-[100px]"
+                            aria-label={`${t.mCols.note} ${label}`}
+                            value={m.note}
+                            onChange={(e) => setRow("measurements", m.id, { note: e.target.value })}
+                          />
+                        </td>
+                        <td className="px-1.5">
+                          <RemoveButton label={fill(f.removeRow, { what: label })} onClick={() => removeRow("measurements", m.id)} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <button
+            type="button"
+            className="gn-btn mt-2"
+            onClick={() => set("measurements")([...v.measurements, { id: uid("m"), el: "S0", az: "", dip: "", quality: "good", note: "" }])}
+          >
+            {f.addMeasurement}
+          </button>
+        </div>
+        <figure className="m-0 flex flex-none flex-col items-center gap-1 self-center xl:w-[190px] xl:self-start">
+          <Stereonet measurements={draft.measurements} label={t.stereonet} />
+          <figcaption className="max-w-[220px] text-center text-[11px] text-muted">{t.stereoHint}</figcaption>
+        </figure>
+      </div>
+    </Panel>
+  );
+
+  // Образцы — подробно у всех типов; у скважины ещё и глубина
+  const samplesPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.samples}`} action={v.samples.length > 0 && <span className="text-[12px] text-muted">{samplesCaption(samplesStats(draft.samples), t, lang)}</span>}>
+      <SamplesEditor
+        rows={v.samples}
+        setRow={(rid, patch) => setRow("samples", rid, patch)}
+        removeRow={(rid) => removeRow("samples", rid)}
+        onAdd={() => set("samples")([...v.samples, newSample()])}
+        well={v.type === "well"}
+        t={t}
+        f={f}
+      />
+    </Panel>
+  );
+
+  const photosPanel = () => (
+    <Panel
+      title={t.sections.photos}
+      className="min-w-0 flex-1"
+      action={v.photos.length > 0 && <span className="text-[12px] text-muted">{v.photos.length}</span>}
+    >
+      <div
+        className={`-m-1 rounded-[var(--radius-control)] p-1 ${dragOver ? "bg-accent-soft outline-2 outline-dashed outline-accent" : ""}`}
+        onDragOver={(e) => {
+          if (![...e.dataTransfer.types].includes("Files")) return;
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          addFiles(e.dataTransfer.files);
+        }}
+      >
+        <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4 xl:grid-cols-5">
+          {v.photos.map((ph, i) => {
+            const label = `${t.sections.photos} ${i + 1}`;
+            return (
+              <li key={ph.id} className="group relative flex min-w-0 flex-col gap-1">
+                <button type="button" className="block cursor-zoom-in border-0 bg-transparent p-0" onClick={() => setViewing(i)} aria-label={fill(f.photoOpen, { n: i + 1 })}>
+                  <PhotoThumb photo={ph} alt={ph.caption || label} fallback={i + 1} className="aspect-[4/3]" />
+                </button>
+                <input
+                  className="gn-input min-h-7 px-1.5 py-0.5 text-[12px]"
+                  aria-label={`${f.photoCaption} ${i + 1}`}
+                  placeholder={f.photoCaption}
+                  value={ph.caption}
+                  onChange={(e) => setRow("photos", ph.id, { caption: e.target.value })}
+                />
+                {ph.name && (
+                  <span className="truncate text-[11px] text-muted" title={ph.name}>
+                    {ph.name} · {sizeText(ph.size)}
+                  </span>
+                )}
+                <span className="absolute top-1 right-1 flex gap-1">
+                  {i > 0 && (
+                    <IconButton label={fill(f.photoLeft, { n: i + 1 })} onClick={() => movePhoto(i, -1)}>
+                      ←
+                    </IconButton>
+                  )}
+                  {i < v.photos.length - 1 && (
+                    <IconButton label={fill(f.photoRight, { n: i + 1 })} onClick={() => movePhoto(i, 1)}>
+                      →
+                    </IconButton>
+                  )}
+                  <RemoveButton label={fill(f.removeRow, { what: label })} onClick={() => removePhoto(ph)} small />
+                </span>
+              </li>
+            );
+          })}
+          {Array.from({ length: uploading }, (_, i) => (
+            <li key={`up${i}`} className="gn-placeholder aspect-[4/3] text-[11px]">
+              {f.photoUploading}
+            </li>
+          ))}
+          <li>
+            <button
+              type="button"
+              className="gn-placeholder aspect-[4/3] w-full cursor-pointer flex-col gap-0.5 border-0 px-2 text-center font-[inherit] hover:text-text"
+              onClick={() => fileInput.current?.click()}
+            >
+              <span>{f.addPhoto}</span>
+              <span className="text-[11px]">{f.photoDrop}</span>
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </li>
+        </ul>
+      </div>
+      {photoError && <p className="m-0 mt-2 text-[12px] text-danger">{photoError}</p>}
+      <p className="m-0 mt-2 text-[12px] text-muted">{f.photosHint}</p>
+    </Panel>
+  );
+
+  const wellPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.well}`}>
+      <WellSetup v={v} bind={bind} set={set} t={t} f={f} />
+    </Panel>
+  );
+
+  const lithologyPanel = (n) => (
+    <Panel title={`${n} · ${t.sections.lithology}`} action={v.intervals.length > 0 && <span className="text-[12px] text-muted">{fill(t.well.intervalsCount, { n: v.intervals.length })}</span>}>
+      <IntervalsEditor rows={v.intervals} onChange={set("intervals")} invalid={invalid.intervals} newId={() => uid("iv")} t={t} f={f} />
+    </Panel>
+  );
+
+  const panels = { rock: rockPanel, measurements: measurementsPanel, samples: samplesPanel, well: wellPanel, lithology: lithologyPanel };
+  let no = 1;
+  const section = (k) => <Fragment key={k}>{k === "photos" ? photosPanel() : panels[k](++no)}</Fragment>;
+  const typeSections = layoutOf(v.type).map((b) =>
+    Array.isArray(b) ? (
+      <div key={b.join()} className="flex flex-col gap-3 md:flex-row md:items-start">
+        {b.map(section)}
+      </div>
+    ) : (
+      section(b)
+    )
+  );
+
   return (
     <div className="flex flex-1 flex-col">
       <form
@@ -619,7 +987,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
           {/* 1 · Станция (у маршрута — сведения о маршруте) */}
           <Panel title={`1 · ${route ? rt.title : t.sections.station}`}>
             <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-              <Field label={route ? rt.start : fl.date}>
+              <Field label={route ? rt.start : v.type === "well" ? t.well.start : fl.date}>
                 <input type="datetime-local" className="gn-input" {...bind("date")} />
               </Field>
               <Field label={fl.author}>
@@ -694,11 +1062,6 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                   <Field label={fl.alt}>
                     <input className="gn-input tabular-nums" inputMode="numeric" {...bind("alt")} />
                   </Field>
-                  {v.type === "well" && (
-                    <Field label={fl.layers}>
-                      <input className="gn-input tabular-nums" inputMode="numeric" {...bind("layers")} />
-                    </Field>
-                  )}
                   <div className="col-span-2 flex flex-wrap items-end gap-2">
                     <button type="button" className="gn-btn" onClick={locate} disabled={gps === "busy"}>
                       {gps === "busy" ? f.gpsBusy : f.fromGps}
@@ -810,303 +1173,11 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
             </Panel>
           )}
 
-          {/* Породы и замеры — у точек; у маршрута их описывают в точках */}
-          {!route && (
-          <>
-          {/* 2 · Описание пород: в точке их может быть несколько */}
-          <Panel title={`2 · ${t.sections.rock}`} action={v.rocks.length > 1 && <span className="text-[12px] text-muted">{fill(f.rocksCount, { n: v.rocks.length })}</span>}>
-            <datalist id="gn-rocks">
-              {f.rockSuggestions.map((x) => (
-                <option key={x} value={x} />
-              ))}
-            </datalist>
-            <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
-              {v.rocks.map((x, i) => {
-                const label = fill(f.rockN, { n: i + 1 });
-                return (
-                  <li key={x.id} className={v.rocks.length > 1 ? "rounded-[var(--radius-control)] border border-divider p-2.5" : ""}>
-                    {v.rocks.length > 1 && (
-                      <div className="mb-2 flex items-center gap-2">
-                        <b className="text-[12px]">{label}</b>
-                        {x.name && <span className="min-w-0 truncate text-muted">· {x.name}</span>}
-                        <span className="flex-1" />
-                        <RemoveButton label={fill(f.removeRow, { what: label })} onClick={() => removeRow("rocks", x.id)} />
-                      </div>
-                    )}
-                    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-                      <Field label={fl.rock} className="col-span-2">
-                        <input className="gn-input" list="gn-rocks" placeholder={f.rockPlaceholder} {...bindRock(x, "name")} />
-                      </Field>
-                      <Field label={f.rockShare}>
-                        <input className="gn-input tabular-nums" inputMode="numeric" placeholder={f.rockSharePlaceholder} {...bindRock(x, "share")} />
-                      </Field>
-                      <Field label={fl.color}>
-                        <input className="gn-input" placeholder={f.colorPlaceholder} {...bindRock(x, "color")} />
-                      </Field>
-                      <Field label={fl.grain}>
-                        <Select value={x.grain} onChange={setRock(x.id, "grain")}>
-                          {opt(GRAINS, t.grains)}
-                        </Select>
-                      </Field>
-                      <Field label={fl.texture}>
-                        <Select value={x.texture} onChange={setRock(x.id, "texture")}>
-                          {opt(TEXTURES, t.textures)}
-                        </Select>
-                      </Field>
-                      <Field label={fl.weathering} className="col-span-2">
-                        <Select value={x.weathering} onChange={setRock(x.id, "weathering")}>
-                          {opt(WEATHERING, t.weathering)}
-                        </Select>
-                      </Field>
-                      <Field label={fl.minerals} className="col-span-2">
-                        <input className="gn-input" placeholder={f.mineralsPlaceholder} {...bindRock(x, "minerals")} />
-                      </Field>
-                      <Field label={fl.alteration} className="col-span-2">
-                        <input className="gn-input" placeholder={f.alterationPlaceholder} {...bindRock(x, "alteration")} />
-                      </Field>
-                      <Field label={fl.fossils} className="col-span-full">
-                        <input className="gn-input" placeholder={f.fossilsPlaceholder} {...bindRock(x, "fossils")} />
-                      </Field>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-            <button type="button" className="gn-btn mt-2" onClick={() => set("rocks")([...v.rocks, emptyRock()])}>
-              {f.addRock}
-            </button>
-          </Panel>
+          {/* Разделы по типу записи; у маршрута — только фото */}
+          {typeSections}
 
-          {/* 3 · Замеры */}
-          <Panel title={`3 · ${t.sections.measurements}`}>
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
-              <div className="min-w-0 flex-1">
-                {v.measurements.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="gn-table min-w-[560px]">
-                      <thead>
-                        <tr>
-                          {["n", "el", "az", "dip", "quality", "note"].map((c) => (
-                            <th key={c} scope="col" className="px-1.5">
-                              {t.mCols[c]}
-                            </th>
-                          ))}
-                          <th scope="col" className="px-1.5">
-                            <span className="sr-only">×</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {v.measurements.map((m, i) => {
-                          const bad = invalid[`m-${m.id}`];
-                          const label = `${t.mCols.n}${i + 1}`;
-                          return (
-                            <tr key={m.id} className="cursor-default hover:bg-transparent">
-                              <td className="px-1.5 pt-3 text-muted">{i + 1}</td>
-                              <td className="px-1.5">
-                                <Select value={m.el} onChange={(val) => setRow("measurements", m.id, { el: val })} label={`${t.mCols.el} ${label}`}>
-                                  {ELEMENTS.map((x) => (
-                                    <option key={x} value={x}>
-                                      {x} · {t.elements[elementKind(x)]}
-                                    </option>
-                                  ))}
-                                </Select>
-                              </td>
-                              <td className="px-1.5">
-                                <input
-                                  className="gn-input w-[70px] tabular-nums"
-                                  inputMode="numeric"
-                                  aria-label={`${t.mCols.az} ${label}`}
-                                  aria-invalid={bad || undefined}
-                                  value={m.az}
-                                  onChange={(e) => setRow("measurements", m.id, { az: e.target.value })}
-                                />
-                              </td>
-                              <td className="px-1.5">
-                                <input
-                                  className="gn-input w-[60px] tabular-nums"
-                                  inputMode="numeric"
-                                  aria-label={`${t.mCols.dip} ${label}`}
-                                  aria-invalid={bad || undefined}
-                                  value={m.dip}
-                                  onChange={(e) => setRow("measurements", m.id, { dip: e.target.value })}
-                                />
-                              </td>
-                              <td className="px-1.5">
-                                <Select value={m.quality} onChange={(val) => setRow("measurements", m.id, { quality: val })} label={`${t.mCols.quality} ${label}`}>
-                                  {QUALITIES.map((x) => (
-                                    <option key={x} value={x}>
-                                      {t.qualities[x]}
-                                    </option>
-                                  ))}
-                                </Select>
-                              </td>
-                              <td className="px-1.5">
-                                <input
-                                  className="gn-input min-w-[100px]"
-                                  aria-label={`${t.mCols.note} ${label}`}
-                                  value={m.note}
-                                  onChange={(e) => setRow("measurements", m.id, { note: e.target.value })}
-                                />
-                              </td>
-                              <td className="px-1.5">
-                                <RemoveButton label={fill(f.removeRow, { what: label })} onClick={() => removeRow("measurements", m.id)} />
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  className="gn-btn mt-2"
-                  onClick={() => set("measurements")([...v.measurements, { id: uid("m"), el: "S0", az: "", dip: "", quality: "good", note: "" }])}
-                >
-                  {f.addMeasurement}
-                </button>
-              </div>
-              <Stereonet measurements={draft.measurements} label={t.stereonet} />
-            </div>
-          </Panel>
-
-          </>
-          )}
-
-          {/* 4 · Образцы и фото (у маршрута — только фото) */}
-          <div className="flex flex-col gap-3 md:flex-row md:items-start">
-            {!route && (
-            <Panel title={`4 · ${t.sections.samples}`} className="min-w-0 flex-1">
-              <ul className="m-0 list-none p-0">
-                {v.samples.map((s) => (
-                  <li key={s.id} className="flex flex-wrap items-center gap-2 border-t border-divider py-2">
-                    <b className="w-[92px]">{s.id}</b>
-                    <Select value={s.kind} onChange={(val) => setRow("samples", s.id, { kind: val })} label={`${t.sampleCols.kind} ${s.id}`}>
-                      {SAMPLE_KINDS.map((x) => (
-                        <option key={x} value={x}>
-                          {t.sampleKinds[x]}
-                        </option>
-                      ))}
-                    </Select>
-                    <Select value={s.analysis} onChange={(val) => setRow("samples", s.id, { analysis: val })} label={`${t.sampleCols.analysis} ${s.id}`}>
-                      {ANALYSES.map((x) => (
-                        <option key={x} value={x}>
-                          {t.analyses[x]}
-                        </option>
-                      ))}
-                    </Select>
-                    <input
-                      className="gn-input min-w-[100px] flex-1"
-                      aria-label={`${t.sampleCols.note} ${s.id}`}
-                      placeholder={t.sampleCols.note}
-                      value={s.note}
-                      onChange={(e) => setRow("samples", s.id, { note: e.target.value })}
-                    />
-                    <RemoveButton label={fill(f.removeRow, { what: s.id })} onClick={() => removeRow("samples", s.id)} />
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className="gn-btn mt-2"
-                onClick={() => set("samples")([...v.samples, { id: nextSampleId(), kind: "rock", analysis: "none", note: "" }])}
-              >
-                {f.addSample}
-              </button>
-            </Panel>
-            )}
-
-            <Panel
-              title={t.sections.photos}
-              className="min-w-0 flex-1"
-              action={v.photos.length > 0 && <span className="text-[12px] text-muted">{v.photos.length}</span>}
-            >
-              <div
-                className={`-m-1 rounded-[var(--radius-control)] p-1 ${dragOver ? "bg-accent-soft outline-2 outline-dashed outline-accent" : ""}`}
-                onDragOver={(e) => {
-                  if (![...e.dataTransfer.types].includes("Files")) return;
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  addFiles(e.dataTransfer.files);
-                }}
-              >
-                <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3">
-                  {v.photos.map((ph, i) => {
-                    const label = `${t.sections.photos} ${i + 1}`;
-                    return (
-                      <li key={ph.id} className="group relative flex min-w-0 flex-col gap-1">
-                        <button type="button" className="block cursor-zoom-in border-0 bg-transparent p-0" onClick={() => setViewing(i)} aria-label={fill(f.photoOpen, { n: i + 1 })}>
-                          <PhotoThumb photo={ph} alt={ph.caption || label} fallback={i + 1} className="aspect-[4/3]" />
-                        </button>
-                        <input
-                          className="gn-input min-h-7 px-1.5 py-0.5 text-[12px]"
-                          aria-label={`${f.photoCaption} ${i + 1}`}
-                          placeholder={f.photoCaption}
-                          value={ph.caption}
-                          onChange={(e) => setRow("photos", ph.id, { caption: e.target.value })}
-                        />
-                        {ph.name && (
-                          <span className="truncate text-[11px] text-muted" title={ph.name}>
-                            {ph.name} · {sizeText(ph.size)}
-                          </span>
-                        )}
-                        <span className="absolute top-1 right-1 flex gap-1">
-                          {i > 0 && (
-                            <IconButton label={fill(f.photoLeft, { n: i + 1 })} onClick={() => movePhoto(i, -1)}>
-                              ←
-                            </IconButton>
-                          )}
-                          {i < v.photos.length - 1 && (
-                            <IconButton label={fill(f.photoRight, { n: i + 1 })} onClick={() => movePhoto(i, 1)}>
-                              →
-                            </IconButton>
-                          )}
-                          <RemoveButton label={fill(f.removeRow, { what: label })} onClick={() => removePhoto(ph)} small />
-                        </span>
-                      </li>
-                    );
-                  })}
-                  {Array.from({ length: uploading }, (_, i) => (
-                    <li key={`up${i}`} className="gn-placeholder aspect-[4/3] text-[11px]">
-                      {f.photoUploading}
-                    </li>
-                  ))}
-                  <li>
-                    <button
-                      type="button"
-                      className="gn-placeholder aspect-[4/3] w-full cursor-pointer flex-col gap-0.5 border-0 px-2 text-center font-[inherit] hover:text-text"
-                      onClick={() => fileInput.current?.click()}
-                    >
-                      <span>{f.addPhoto}</span>
-                      <span className="text-[11px]">{f.photoDrop}</span>
-                    </button>
-                    <input
-                      ref={fileInput}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      hidden
-                      onChange={(e) => {
-                        addFiles(e.target.files);
-                        e.target.value = "";
-                      }}
-                    />
-                  </li>
-                </ul>
-              </div>
-              {photoError && <p className="m-0 mt-2 text-[12px] text-danger">{photoError}</p>}
-              <p className="m-0 mt-2 text-[12px] text-muted">{f.photosHint}</p>
-            </Panel>
-          </div>
-
-          {/* 5 · Общее описание */}
-          <Panel title={route ? `4 · ${rt.summary}` : `5 · ${t.sections.summary}`}>
+          {/* Общее описание */}
+          <Panel title={route ? `4 · ${rt.summary}` : `${no + 1} · ${t.sections.summary}`}>
             {!route && (
               <div className="mb-2.5 grid grid-cols-2 gap-2.5">
                 <Field label={fl.unit}>
@@ -1200,8 +1271,8 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
           </Panel>
           <Panel title={t.completeness}>
             <ul className="m-0 list-none p-0">
-              {Object.entries(done)
-                .filter(([k]) => !route || ["station", "photos", "summary"].includes(k))
+              {completenessKeys(v.type)
+                .map((k) => [k, done[k]])
                 .map(([k, val]) => (
                 <li key={k} className="flex justify-between border-t border-divider py-[7px]">
                   <span>{route ? (k === "station" ? rt.title : k === "summary" ? rt.summary : t.sections[k]) : t.sections[k]}</span>
@@ -1257,44 +1328,6 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
         />
       )}
     </div>
-  );
-}
-
-function Field({ label, className = "", children }) {
-  return (
-    <label className={`gn-label min-w-0 ${className}`}>
-      <span className="text-[12px] font-normal text-muted">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Select({ value, onChange, children, invalid, label }) {
-  return (
-    <span className="gn-select w-full">
-      <select
-        className={`gn-btn w-full justify-start text-left ${invalid ? "border-danger" : ""}`}
-        value={value}
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {children}
-      </select>
-    </span>
-  );
-}
-
-function RemoveButton({ label, onClick, small }) {
-  return (
-    <button
-      type="button"
-      className={`gn-btn gn-btn-ghost px-0 ${small ? "size-6 min-h-6 bg-surface/80 min-[900px]:min-h-6" : "w-8 min-[900px]:min-h-7"}`}
-      aria-label={label}
-      onClick={onClick}
-    >
-      ×
-    </button>
   );
 }
 

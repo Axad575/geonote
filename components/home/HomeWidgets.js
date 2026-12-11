@@ -10,6 +10,7 @@ import { fill } from "@/lib/i18n/fill";
 import { projectName } from "@/lib/projects";
 import { useProjects } from "@/lib/projects-store";
 import { ME, RECORD_TYPES, completeness, localText, nowIso, shortDate } from "@/lib/records";
+import { completenessKeys } from "@/lib/record-types";
 import { useRecords } from "@/lib/records-store";
 
 // Виджеты главной страницы, работающие с хранилищами проектов и записей.
@@ -17,9 +18,10 @@ import { useRecords } from "@/lib/records-store";
 
 const byDateDesc = (a, b) => b.date.localeCompare(a.date);
 
-// Сколько из шести разделов записи заполнено
+// Сколько разделов записи заполнено (набор разделов зависит от типа)
 function filledCount(r) {
-  return Object.values(completeness(r)).filter(Boolean).length;
+  const c = completeness(r);
+  return completenessKeys(r.type).filter((k) => c[k]).length;
 }
 
 function useProjectLabel(tp) {
@@ -213,6 +215,7 @@ export function DraftRecords({ lang, t, tp }) {
         <ul className="m-0 list-none p-0">
           {drafts.slice(0, 4).map((r) => {
             const n = filledCount(r);
+            const total = completenessKeys(r.type).length;
             return (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-divider py-[7px]">
                 <span className="min-w-0 flex-1">
@@ -222,9 +225,9 @@ export function DraftRecords({ lang, t, tp }) {
                   · {t.recordTypesShort[r.type]} · {label(r.project)}
                   <span className="mt-1 flex items-center gap-2 text-[12px] text-muted">
                     <span className="h-1 w-16 overflow-hidden rounded-full bg-divider" aria-hidden="true">
-                      <span className="block h-full bg-accent" style={{ width: `${(n / 6) * 100}%` }} />
+                      <span className="block h-full bg-accent" style={{ width: `${(n / total) * 100}%` }} />
                     </span>
-                    {fill(t.filled, { n })}
+                    {fill(t.filled, { n, total })}
                   </span>
                 </span>
                 <Link href={`/${lang}/records/${r.id}/edit`} className="gn-btn hover:no-underline min-[900px]:min-h-7 min-[900px]:py-0.5">

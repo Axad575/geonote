@@ -165,7 +165,7 @@
     "continueFilling": "Continue filling in",
     "drafts": "Continue filling in",
     "noDrafts": "No unfinished records.",
-    "filled": "{n} of 6 filled in",
+    "filled": "{n} of {total} filled in",
     "continue": "Continue",
     "noPoints": "You have no records with coordinates yet.",
     "myPointsCount": "Your points: {n} · click a point to open its record"
@@ -941,7 +941,9 @@
       "measurements": "Structural measurements",
       "samples": "Samples",
       "photos": "Photos",
-      "summary": "Station summary"
+      "summary": "Station summary",
+      "well": "Drilling",
+      "lithology": "Borehole log"
     },
     "fields": {
       "date": "Date and time",
@@ -1250,6 +1252,121 @@
       "lengthByTrackNote": "The traverse length follows the track.",
       "errPointCoords": "Station {p}: enter coordinates.",
       "errRouteLength": "Add at least two stations with coordinates, a track or the traverse length."
+    },
+    "attitude": {
+      "instrument": "Instrument",
+      "instruments": {
+        "compass": "Geological compass",
+        "brunton": "Brunton",
+        "clar": "Clar compass",
+        "phone": "Phone"
+      },
+      "azRef": "Azimuths recorded as",
+      "azRefs": {
+        "magnetic": "magnetic",
+        "true": "true (correction set)"
+      },
+      "declination": "Magnetic declination, °",
+      "declinationPlaceholder": "+5.2",
+      "declinationHint": "East declination is “+”, west is “−”.",
+      "trueAz": "True az.",
+      "stats": "Means by element",
+      "statsCols": {
+        "el": "Element",
+        "n": "Readings",
+        "mean": "Mean",
+        "k": "Precision k"
+      },
+      "statsHint": "Fisher mean: planes by their poles, lineations by direction. Higher k means less scatter.",
+      "declinationRef": "Declination (for reference), °",
+      "hintTrue": "The correction is already set on the compass — azimuths are saved as read, declination is kept for reference.",
+      "hintExample": "Example: {m}° mag. → {t}° true. The record page will show a column of true azimuths.",
+      "errDeclination": "Magnetic declination must be a number from −30 to +30°.",
+      "remembered": "Instrument and declination are taken from your previous reading."
+    },
+    "sampling": {
+      "cols": {
+        "id": "No.",
+        "kind": "Kind",
+        "method": "Method",
+        "depth": "Interval, m",
+        "from": "Depth from, m",
+        "to": "Depth to, m",
+        "weight": "Weight, kg",
+        "length": "Channel length, m",
+        "analysis": "Analysis",
+        "lab": "Laboratory",
+        "status": "Status",
+        "result": "Result"
+      },
+      "methods": {
+        "grab": "Grab",
+        "chip": "Chip",
+        "channel": "Channel",
+        "core": "Core",
+        "bulk": "Bulk"
+      },
+      "statuses": {
+        "taken": "Collected",
+        "sent": "At the lab",
+        "done": "Results in"
+      },
+      "count": "{n} pcs",
+      "kg": "{n} kg",
+      "sentN": "at the lab: {n}",
+      "doneN": "with results: {n}",
+      "lengthM": "{n} m",
+      "labPlaceholder": "Where it was sent, order number",
+      "resultPlaceholder": "Au 2.4 g/t; thin section #112"
+    },
+    "well": {
+      "start": "Drilling started",
+      "end": "Drilling finished",
+      "no": "Borehole no.",
+      "noPlaceholder": "S-12",
+      "method": "Drilling method",
+      "methods": {
+        "core": "Diamond core",
+        "auger": "Auger",
+        "percussion": "Cable percussion",
+        "rotary": "Rotary (open hole)",
+        "rc": "Reverse circulation (RC)"
+      },
+      "rig": "Rig / contractor",
+      "rigPlaceholder": "Rig model, crew",
+      "diameter": "Diameter, mm",
+      "incl": "Inclination, °",
+      "inclPlaceholder": "90 = vertical",
+      "az": "Azimuth, °",
+      "azShort": "az.",
+      "vertical": "vertical",
+      "depthPlan": "Planned depth, m",
+      "depth": "Final depth, m",
+      "depthPlaceholder": "from intervals",
+      "waterFound": "Water struck at, m",
+      "waterLevel": "Standing water level, m",
+      "recoveryMean": "Mean core recovery",
+      "intervalsN": "Intervals",
+      "cols": {
+        "n": "#",
+        "from": "From, m",
+        "to": "To, m",
+        "thick": "Thick., m",
+        "rock": "Rock",
+        "desc": "Description",
+        "recovery": "Recovery, %"
+      },
+      "addInterval": "+ Interval",
+      "intervalsCount": "{n} int.",
+      "intervalsEmpty": "No intervals yet. Log the hole top-down: depth “from” and “to” in metres.",
+      "intervalsHint": "A new interval starts where the previous one ended. The log on the borehole page is drawn from these intervals.",
+      "descPlaceholder": "colour, composition, inclusions, fracturing",
+      "layersOld": "Layers in the old record: {n}. You can add intervals when editing.",
+      "logAria": "Lithological log of borehole {id}",
+      "m": "{n} m",
+      "mShort": "m",
+      "bottom": "TD {n} m",
+      "errInterval": "Interval {n}: depth “from” must be less than “to”, and intervals must not overlap."
     }
   },
   "recordForm": {
@@ -1327,7 +1444,32 @@
     "photoWait": "Wait for the photos to finish uploading.",
     "photoOpen": "Open photo {n}",
     "photoLeft": "Move photo {n} left",
-    "photoRight": "Move photo {n} right"
+    "photoRight": "Move photo {n} right",
+    "wellRockSuggestions": [
+      "topsoil",
+      "made ground",
+      "loess",
+      "loess-like loam",
+      "loam",
+      "sandy loam",
+      "clay",
+      "sand",
+      "gravel",
+      "pebble gravel",
+      "boulder gravel",
+      "rubble",
+      "grus",
+      "colluvium",
+      "proluvium",
+      "weathering crust",
+      "gypsum",
+      "rock salt",
+      "weathered granite",
+      "quartz vein",
+      "crushed zone",
+      "ore zone"
+    ],
+    "rockList": "Rock list"
   },
   "search": {
     "title": "Search",
@@ -2023,6 +2165,9 @@
       "pdf": "PDF / print",
       "csv": "CSV — points",
       "csvMeasurements": "CSV — measurements",
+      "csvSamples": "CSV — samples",
+      "csvIntervals": "CSV — borehole logs",
+      "svgLog": "Borehole log (SVG)",
       "geojson": "GeoJSON",
       "kml": "KML",
       "gpx": "GPX",
@@ -2032,6 +2177,9 @@
       "pdf": "Print-ready document: ISO 7200 title block, ISO 216 paper size. Choose “Save as PDF” in the print dialog.",
       "csv": "Table of observation points (RFC 4180, UTF-8) — for Excel, QGIS, ArcGIS.",
       "csvMeasurements": "All attitude measurements in one table — for stereonets and rose diagrams.",
+      "csvSamples": "Sample list: method, weight, depth, analysis, lab and result — ready to send to the lab.",
+      "csvIntervals": "Log intervals (hole_id, from, to, rock, description, recovery) for Excel and drillhole software; collars are in “CSV — points”.",
+      "svgLog": "The borehole log as an image: depth scale, rocks, core recovery, samples, water level. Opens in a browser, Word or Inkscape.",
       "geojson": "Points and work area for GIS (RFC 7946, WGS 84).",
       "kml": "For Google Earth and mobile maps (OGC KML 2.2).",
       "gpx": "Waypoints for GPS devices (GPX 1.1).",

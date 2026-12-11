@@ -6,6 +6,8 @@ import { Stereonet } from "@/components/records/Stereonet";
 import { fill } from "@/lib/i18n/fill";
 import { EPSG, coordText, isoDateTime } from "@/lib/export";
 import { elementKind, localText, recordRocks } from "@/lib/records";
+import { dec, sampleDetails, sortedIntervals } from "@/lib/record-types";
+import { wellLogSvg } from "@/lib/well-log-svg";
 import { Empty, KeyValues, PrintScheme, Section, Signatures } from "./PrintKit";
 
 // Полевое описание точки наблюдения — тело документа (без титульного блока).
@@ -26,6 +28,7 @@ export function RecordSheet({ r, sections, opts, ctx, neighbours = [], area = nu
   const f = t.fields;
   const txt = (v) => localText(v, lang);
   const rocks = recordRocks(r);
+  const intervals = sortedIntervals(r);
   const on = (s) => sections.includes(s);
   let n = 0;
   const num = () => ++n;
@@ -82,12 +85,42 @@ export function RecordSheet({ r, sections, opts, ctx, neighbours = [], area = nu
 
       {on("rock") && (
         <Section n={num()} title={tx.sections.rock}>
-          {r.layers != null && (
+          {r.layers != null && !intervals.length && (
             <p className="m-0 mb-1.5">
               {f.layers}: <b>{r.layers}</b>
             </p>
           )}
-          {rocks.length ? (
+          {/* Скважина: колонка и разрез по интервалам */}
+          {intervals.length ? (
+            <div className="flex items-start gap-4">
+              <figure className="m-0 w-[30mm] flex-none">
+                {/* eslint-disable-next-line @next/next/no-img-element -- SVG собран в браузере, оптимизатор не нужен */}
+                <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(wellLogSvg(r, { lang, w: t.well, labels: false }))}`} alt={fill(t.well.logAria, { id: r.wellNo || r.id })} className="block w-full" />
+              </figure>
+              <table className="flex-1">
+                <thead>
+                  <tr>
+                    <th style={{ width: "14mm" }}>{t.well.cols.from}</th>
+                    <th style={{ width: "14mm" }}>{t.well.cols.to}</th>
+                    <th style={{ width: "30%" }}>{tx.cols.rock}</th>
+                    <th>{t.well.cols.desc}</th>
+                    <th style={{ width: "16mm" }}>{t.well.cols.recovery}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {intervals.map((x) => (
+                    <tr key={x.id}>
+                      <td className="tabular-nums">{dec(x.from, lang)}</td>
+                      <td className="tabular-nums">{dec(x.to, lang)}</td>
+                      <td className="font-semibold">{txt(x.rock) || "—"}</td>
+                      <td>{txt(x.desc) || "—"}</td>
+                      <td className="tabular-nums">{x.recovery ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : rocks.length ? (
             <table>
               <thead>
                 <tr>
@@ -173,7 +206,7 @@ export function RecordSheet({ r, sections, opts, ctx, neighbours = [], area = nu
                     <td className="font-semibold">{s.id}</td>
                     <td>{t.sampleKinds[s.kind]}</td>
                     <td>{t.analyses[s.analysis]}</td>
-                    <td>{s.note || "—"}</td>
+                    <td>{sampleDetails(s, t, lang) || "—"}</td>
                   </tr>
                 ))}
               </tbody>

@@ -165,7 +165,7 @@
     "continueFilling": "Toʻldirishni davom ettirish",
     "drafts": "Toʻldirishni davom ettirish",
     "noDrafts": "Tugallanmagan yozuvlar yoʻq.",
-    "filled": "6 tadan {n} tasi toʻldirilgan",
+    "filled": "{total} tadan {n} tasi toʻldirilgan",
     "continue": "Davom ettirish",
     "noPoints": "Hozircha koordinatali yozuvlaringiz yoʻq.",
     "myPointsCount": "Nuqtalaringiz: {n} · yozuvni ochish uchun nuqtani bosing"
@@ -941,7 +941,9 @@
       "measurements": "Struktur oʻlchovlar",
       "samples": "Namunalar",
       "photos": "Foto",
-      "summary": "Nuqtaning umumiy tavsifi"
+      "summary": "Nuqtaning umumiy tavsifi",
+      "well": "Burgʻilash",
+      "lithology": "Quduq kesimi"
     },
     "fields": {
       "date": "Sana va vaqt",
@@ -1250,6 +1252,121 @@
       "lengthByTrackNote": "Marshrut uzunligi trek boʻyicha hisoblanadi.",
       "errPointCoords": "{p} nuqta: koordinatalarni kiriting.",
       "errRouteLength": "Koordinatali kamida ikkita nuqta, trek yoki marshrut uzunligini kiriting."
+    },
+    "attitude": {
+      "instrument": "Asbob",
+      "instruments": {
+        "compass": "Togʻ kompasi",
+        "brunton": "Brunton",
+        "clar": "Klar kompasi",
+        "phone": "Telefon"
+      },
+      "azRef": "Azimutlar yozilgan",
+      "azRefs": {
+        "magnetic": "magnit",
+        "true": "haqiqiy (tuzatish kiritilgan)"
+      },
+      "declination": "Magnit ogʻishi, °",
+      "declinationPlaceholder": "+5,2",
+      "declinationHint": "Sharqiy ogʻish «+», gʻarbiy «−» belgisi bilan.",
+      "trueAz": "Haq. az.",
+      "stats": "Elementlar boʻyicha oʻrtacha",
+      "statsCols": {
+        "el": "Element",
+        "n": "Oʻlchovlar",
+        "mean": "Oʻrtacha",
+        "k": "Zichlik k"
+      },
+      "statsHint": "Fisher oʻrtachasi: tekisliklar — qutblari boʻyicha, chiziqlilik — yoʻnalishi boʻyicha. k qancha katta boʻlsa, tarqoqlik shuncha kam.",
+      "declinationRef": "Ogʻish (maʼlumot uchun), °",
+      "hintTrue": "Tuzatish kompasga kiritilgan — azimutlar oʻqilganicha saqlanadi, ogʻish maʼlumot uchun yoziladi.",
+      "hintExample": "Misol: {m}° magn. → {t}° haq. Yozuv sahifasida haqiqiy azimutlar ustuni chiqadi.",
+      "errDeclination": "Magnit ogʻishi −30 dan +30° gacha boʻlgan son boʻlishi kerak.",
+      "remembered": "Asbob va ogʻish oldingi oʻlchovdan olindi."
+    },
+    "sampling": {
+      "cols": {
+        "id": "Raqam",
+        "kind": "Turi",
+        "method": "Olish usuli",
+        "depth": "Interval, m",
+        "from": "Chuqurlik dan, m",
+        "to": "Chuqurlik gacha, m",
+        "weight": "Massa, kg",
+        "length": "Ariqcha uzunligi, m",
+        "analysis": "Tahlil",
+        "lab": "Laboratoriya",
+        "status": "Holati",
+        "result": "Natija"
+      },
+      "methods": {
+        "grab": "Shtuf",
+        "chip": "Siniqli",
+        "channel": "Ariqchali",
+        "core": "Kernli",
+        "bulk": "Yalpi"
+      },
+      "statuses": {
+        "taken": "Olingan",
+        "sent": "Laboratoriyada",
+        "done": "Natija bor"
+      },
+      "count": "{n} ta",
+      "kg": "{n} kg",
+      "sentN": "laboratoriyada: {n}",
+      "doneN": "natijali: {n}",
+      "lengthM": "{n} m",
+      "labPlaceholder": "Qayerga yuborilgan, buyurtma raqami",
+      "resultPlaceholder": "Au 2,4 g/t; shlif № 112"
+    },
+    "well": {
+      "start": "Burgʻilash boshlandi",
+      "end": "Burgʻilash tugadi",
+      "no": "Quduq raqami",
+      "noPlaceholder": "S-12",
+      "method": "Burgʻilash usuli",
+      "methods": {
+        "core": "Kolonkali",
+        "auger": "Shnekli",
+        "percussion": "Zarbali-arqonli",
+        "rotary": "Rotorli (kernsiz)",
+        "rc": "Teskari puflashli (RC)"
+      },
+      "rig": "Stanok / pudratchi",
+      "rigPlaceholder": "Stanok, burgʻilash otryadi",
+      "diameter": "Diametr, mm",
+      "incl": "Ogʻish burchagi, °",
+      "inclPlaceholder": "90 — vertikal",
+      "az": "Ogʻish azimuti, °",
+      "azShort": "az.",
+      "vertical": "vertikal",
+      "depthPlan": "Loyiha chuqurligi, m",
+      "depth": "Haqiqiy chuqurlik, m",
+      "depthPlaceholder": "intervallar boʻyicha",
+      "waterFound": "Suv chiqdi, m",
+      "waterLevel": "Barqaror sath, m",
+      "recoveryMean": "Oʻrtacha kern chiqishi",
+      "intervalsN": "Intervallar",
+      "cols": {
+        "n": "№",
+        "from": "Dan, m",
+        "to": "Gacha, m",
+        "thick": "Qalinl., m",
+        "rock": "Jins",
+        "desc": "Tavsif",
+        "recovery": "Kern chiqishi, %"
+      },
+      "addInterval": "+ Interval",
+      "intervalsCount": "{n} interv.",
+      "intervalsEmpty": "Intervallar yoʻq. Kesimni yuqoridan pastga yozing: «dan» va «gacha» chuqurligi metrda.",
+      "intervalsHint": "Yangi interval oldingisi tugagan joydan boshlanadi. Quduq sahifasidagi ustun shu intervallar boʻyicha chiziladi.",
+      "descPlaceholder": "rangi, tarkibi, qoʻshimchalar, yoriqlilik",
+      "layersOld": "Eski yozuvdagi qatlamlar: {n}. Intervallarni tahrirlashda qoʻshish mumkin.",
+      "logAria": "{id} qudugʻining litologik ustuni",
+      "m": "{n} m",
+      "mShort": "m",
+      "bottom": "tub {n} m",
+      "errInterval": "Interval № {n}: «dan» chuqurligi «gacha»dan kichik boʻlishi kerak, intervallar ustma-ust tushmasligi kerak."
     }
   },
   "recordForm": {
@@ -1327,7 +1444,32 @@
     "photoWait": "Foto yuklanishi tugashini kuting.",
     "photoOpen": "{n}-fotoni ochish",
     "photoLeft": "{n}-fotoni chapga surish",
-    "photoRight": "{n}-fotoni o'ngga surish"
+    "photoRight": "{n}-fotoni o'ngga surish",
+    "wellRockSuggestions": [
+      "tuproq-oʻsimlik qatlami",
+      "toʻkma grunt",
+      "lyoss",
+      "lyossimon soz tuproq",
+      "soz tuproq",
+      "qumloq",
+      "gil",
+      "qum",
+      "shagʻal",
+      "yumaloq shagʻal",
+      "xarsang-shagʻal yotqiziqlari",
+      "sheben",
+      "dresva",
+      "delyuviy",
+      "prolyuviy",
+      "nurash poʻsti",
+      "gips",
+      "tosh tuz",
+      "nurash granit",
+      "kvars tomiri",
+      "maydalanish zonasi",
+      "ruda zonasi"
+    ],
+    "rockList": "Jinslar roʻyxati"
   },
   "search": {
     "title": "Qidiruv",
@@ -2023,6 +2165,9 @@
       "pdf": "PDF / chop etish",
       "csv": "CSV — nuqtalar",
       "csvMeasurements": "CSV — oʻlchovlar",
+      "csvSamples": "CSV — namunalar",
+      "csvIntervals": "CSV — quduq kesimlari",
+      "svgLog": "Quduq ustuni (SVG)",
       "geojson": "GeoJSON",
       "kml": "KML",
       "gpx": "GPX",
@@ -2032,6 +2177,9 @@
       "pdf": "Chop etish uchun hujjat: ISO 7200 boʻyicha sarlavha bloki, ISO 216 boʻyicha varaq. Chop etish oynasida «PDF sifatida saqlash» ni tanlang.",
       "csv": "Kuzatuv nuqtalari jadvali (RFC 4180, UTF-8) — Excel, QGIS, ArcGIS uchun.",
       "csvMeasurements": "Barcha yotish elementlari oʻlchovlari bitta jadvalda — stereogramma va atirgul-diagrammalar uchun.",
+      "csvSamples": "Namunalar roʻyxati: olish usuli, massa, chuqurlik, tahlil, laboratoriya, natija — laboratoriyaga yuborish uchun.",
+      "csvIntervals": "Kesim intervallari (hole_id, dan, gacha, jins, tavsif, kern chiqishi) — Excel va quduq dasturlari uchun; quduq ogʻzi — «CSV — nuqtalar»da.",
+      "svgLog": "Quduqning litologik ustuni rasm koʻrinishida: chuqurlik shkalasi, jinslar, kern chiqishi, namunalar, suv sathi. Brauzer, Word, Inkscape’da ochiladi.",
       "geojson": "GIS uchun nuqtalar va ish hududi (RFC 7946, WGS 84).",
       "kml": "Google Earth va mobil xaritalar uchun (OGC KML 2.2).",
       "gpx": "GPS-navigatorlar uchun yoʻl nuqtalari (GPX 1.1).",

@@ -94,11 +94,16 @@
 | `routeId` | string \| null | у точки маршрута: id записи маршрута (`lib/routes.js`) |
 | `routePoint` | number \| null | у точки маршрута: номер точки (1 → «Т-1») |
 | `interval` | string \| null | у точки маршрута: описание пути от предыдущей точки |
-| `layers` | number | только у скважины — число слоёв |
+| `instrument`, `azRef`, `declination` | string / number | только у замера: прибор (compass / brunton / clar / phone), азимуты magnetic / true, склонение (° , восточное «+») |
+| `wellNo`, `drillMethod`, `rig` | string | только у скважины: номер, способ (core / auger / percussion / rotary / rc), станок |
+| `diameter`, `incl`, `wellAz` | number | только у скважины: диаметр, мм; угол наклона (90 — вертикальная); азимут наклона |
+| `depthPlan`, `depth`, `waterFound`, `waterLevel` | number | только у скважины, м; `endDate` — окончание бурения |
+| `intervals[]` | `{ id, from, to, rock, desc, recovery }` | только у скважины: разрез сверху вниз, м; выход керна, % |
+| `layers` | number | только у скважины — число интервалов (у старых записей — введённое) |
 | `place`, `rock` | string | место, порода |
 | `details` | `{ color, grain, texture, minerals, weathering, alteration, fossils }` | |
 | `measurements[]` | `{ id, el, az, dip, quality, note }` | el: S0, S1, S2, J1–J3, F, V, L; az — азимут падения |
-| `samples[]` | `{ id, kind, analysis, note }` | id вида `S-0143-A` |
+| `samples[]` | `{ id, kind, analysis, note, method, status, weight, length, from, to, lab, result }` | id вида `S-0143-A`; method: grab / chip / channel / core / bulk; status: taken / sent / done; weight — кг, length — длина борозды, from/to — глубина в скважине, м |
 | `photos[]` | `{ id, caption }` | сами фото пока не хранятся |
 | `unit`, `contacts`, `summary` | string | |
 | `docs[]` | string | id прикреплённых документов библиотеки |
