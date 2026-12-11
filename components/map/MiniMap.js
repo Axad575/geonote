@@ -19,19 +19,21 @@ import { LeafletMap } from "./LeafletMap";
 // area — район работ проекта (project.area): контур на карте, входит в охват.
 // Редактор района (форма проекта): tool "draw" | "rect" | "cursor", edit, onEdit, fitExtra —
 //   дополнительные точки [lat, lon] для охвата, apiRef — управление картой снаружи.
-export function MiniMap({ records, project = null, area = null, highlight = null, onSelect, pick = null, onPick, tool, edit, onEdit, fitExtra, apiRef, layers, height = 180, fitKey, labels, className = "", children }) {
+// tracks — треки маршрутов (см. LeafletMap), входят в охват; pointLabel(r) — подпись точки.
+export function MiniMap({ records, project = null, area = null, highlight = null, onSelect, pick = null, onPick, tool, edit, onEdit, fitExtra, apiRef, layers, tracks, pointLabel, height = 180, fitKey, labels, className = "", children }) {
   const own = useRef(null);
   const api = apiRef ?? own;
   const { basemap, setBasemap, custom } = useBasemap(project);
-  const points = useMemo(() => records.filter((r) => r.coords).map(recordPoint), [records]);
+  const points = useMemo(() => records.filter((r) => r.coords).map((r) => ({ ...recordPoint(r), label: pointLabel?.(r) })), [records, pointLabel]);
   const areas = useMemo(() => (area?.geometry ? [{ id: "area", geometry: area.geometry, label: labels.area }] : []), [area, labels.area]);
   const fitPoints = useMemo(() => {
     const out = points.map((p) => [p.lat, p.lon]);
     if (pick) out.push([pick.lat, pick.lon]);
     if (area?.geometry) out.push(...areaLatLngs(area.geometry));
     if (fitExtra) out.push(...fitExtra);
+    for (const tr of tracks ?? []) if (tr.line) out.push(...tr.line);
     return out;
-  }, [points, pick, area, fitExtra]);
+  }, [points, pick, area, fitExtra, tracks]);
   const key = fitKey ?? `${points.map((p) => p.id).join(",")}|${area?.km2 ?? ""}`;
 
   return (
@@ -44,6 +46,7 @@ export function MiniMap({ records, project = null, area = null, highlight = null
         points={points}
         layers={layers}
         areas={areas}
+        tracks={tracks}
         edit={edit}
         onEdit={onEdit}
         selected={highlight ? { kind: "record", id: highlight } : null}

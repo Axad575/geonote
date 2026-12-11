@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemberName } from "@/lib/workspace-store";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Panel, Tag } from "@/components/ui/Panel";
 import { DocCover } from "@/components/library/DocCover";
 import { ExportDialog } from "@/components/export/ExportDialog";
@@ -21,6 +21,7 @@ import { SketchThumb, SketchViewer } from "./Sketch";
 import { Stereonet } from "./Stereonet";
 import { useCoordFormat } from "@/lib/coord-format-store";
 import { coordText, dms } from "@/lib/geo";
+import { durationMin, durationText, isRoute, pointLabel, routeLabel, routeLine, routePoints } from "@/lib/routes";
 
 // Расстояние для подписи: 120 м / 1,4 км
 export function distanceText(m, t, lang) {
@@ -92,6 +93,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
   const [viewing, setViewing] = useState(null);
   const [viewingSketch, setViewingSketch] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const mapLabel = useCallback((x) => (x.routeId && x.routePoint != null ? `${x.id} · ${pointLabel(x.routePoint, t)}` : x.id), [t]);
   const { r, status } = useRecordOrStatus(id, t, lang);
   if (!r) return status;
 
@@ -107,6 +109,26 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
   const newer = sorted[idx - 1];
   const older = sorted[idx + 1];
   const done = completeness(r);
+
+  // Маршрут: его точки; точка: её маршрут и соседние точки
+  const rt = t.route;
+  const route = isRoute(r);
+  const points = route ? routePoints(records, r.id) : [];
+  const parent = !route && r.routeId ? records.find((x) => x.id === r.routeId && isRoute(x)) ?? null : null;
+  const siblings = parent ? routePoints(records, parent.id) : [];
+  const at = siblings.findIndex((x) => x.id === r.id);
+  const prevPoint = at > 0 ? siblings[at - 1] : null;
+  const nextPoint = at >= 0 ? siblings[at + 1] ?? null : null;
+  const line = route ? routeLine(r, points) : parent ? routeLine(parent, siblings) : null;
+  const trackOwner = route ? r : parent;
+  const tracks = line ? [{ id: trackOwner.id, line, color: "#cf222e", dashed: !(trackOwner.track?.length >= 2), label: routeLabel(trackOwner) }] : undefined;
+
+  // Переставить точку маршрута: номера 1…n по новому порядку
+  function movePoint(i, d) {
+    const order = [...points];
+    [order[i], order[i + d]] = [order[i + d], order[i]];
+    order.forEach((x, k) => x.routePoint !== k + 1 && update(x.id, { routePoint: k + 1 }));
+  }
   const area = areas.get(r.project) ?? null;
   const outsideM = area && r.coords && !pointInArea(area.geometry, r.coords.lat, r.coords.lon) ? distanceToAreaM(area.geometry, r.coords.lat, r.coords.lon) : null;
 
@@ -131,6 +153,12 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
           <div className="mt-0.5 flex flex-wrap items-center gap-2">
             <h1 className="m-0 text-xl font-semibold">{r.id}</h1>
             <Tag tone="accent">{types[r.type]}</Tag>
+            {route && r.routeNo && <Tag>{r.routeNo}</Tag>}
+            {parent && (
+              <Link href={`/${lang}/records/${parent.id}`} className="gn-tag hover:no-underline">
+                {routeLabel(parent)} · {pointLabel(r.routePoint, t)}
+              </Link>
+            )}
             {r.draft && <Tag>{t.draftTag}</Tag>}
             {r.unsynced && <Tag tone="danger">{t.unsyncedTag}</Tag>}
           </div>
@@ -172,13 +200,26 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
 
       <div className="flex flex-1 flex-col items-start gap-3 p-4 lg:flex-row">
         <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
-          <Panel title={`1 · ${t.sections.station}`}>
+          <Panel title={`1 · ${route ? rt.title : t.sections.station}`}>
             <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2 md:grid-cols-4">
-              <Def label={f.date}>{fullDate(r.date)}</Def>
+              <Def label={route ? rt.start : f.date}>{fullDate(r.date)}</Def>
               <Def label={f.author}>{nameOf(r.author)}</Def>
               <Def label={f.project}>{r.project && projectLabel(r.project)}</Def>
               <Def label={f.type}>{types[r.type]}</Def>
-              {r.coords ? (
+              {route && (
+                <>
+                  <Def label={rt.endDate}>{r.endDate && fullDate(r.endDate)}</Def>
+                  <Def label={rt.durationLabel}>{durationText(durationMin(r.date, r.endDate), t)}</Def>
+                  <Def label={rt.no}>{r.routeNo}</Def>
+                  <Def label={rt.totalKm}>{r.trackKm != null && distanceText(r.trackKm * 1000, t, lang)}</Def>
+                  <Def label={rt.crew}>{txt(r.crew)}</Def>
+                  <Def label={rt.weather}>{txt(r.weather)}</Def>
+                  <Def label={rt.goal} wide>
+                    {txt(r.goal)}
+                  </Def>
+                </>
+              )}
+              {r.coords && !route ? (
                 <>
                   {cf === "utm" ? (
                     <Def label="UTM" wide>
@@ -202,12 +243,37 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
                   </Def>
                 </>
               ) : null}
-              {r.trackKm != null && <Def label={f.trackKm}>{r.trackKm}</Def>}
+              {!route && r.trackKm != null && <Def label={f.trackKm}>{r.trackKm}</Def>}
               <Def label={f.place} wide>
                 {txt(r.place)}
               </Def>
+              {parent && (
+                <>
+                  <Def label={rt.partOf}>
+                    <Link href={`/${lang}/records/${parent.id}`}>{routeLabel(parent)}</Link> <span className="text-muted">· {parent.id}</span>
+                  </Def>
+                  <Def label={rt.pointNo}>{pointLabel(r.routePoint, t)}</Def>
+                  <Def label={r.routePoint === 1 ? rt.intervalFirst : rt.interval} wide>
+                    {txt(r.interval) && <span className="whitespace-pre-line">{txt(r.interval)}</span>}
+                  </Def>
+                </>
+              )}
             </dl>
           </Panel>
+
+          {route && (
+            <RoutePoints
+              route={r}
+              points={points}
+              lang={lang}
+              t={t}
+              types={types}
+              onMove={movePoint}
+            />
+          )}
+
+          {!route && (
+          <>
 
           <Panel title={`2 · ${t.sections.rock}`}>
             {r.layers != null && (
@@ -276,7 +342,11 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
             )}
           </Panel>
 
+          </>
+          )}
+
           <div className="flex flex-col gap-3 md:flex-row md:items-start">
+            {!route && (
             <Panel title={`4 · ${t.sections.samples}`} className="min-w-0 flex-1">
               {r.samples.length ? (
                 <ul className="m-0 list-none p-0">
@@ -291,6 +361,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
                 <p className="m-0 border-t border-divider pt-2 text-muted">{t.noSamples}</p>
               )}
             </Panel>
+            )}
             <Panel title={t.sections.photos} className="min-w-0 flex-[1.2]">
               {r.photos.length ? (
                 <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
@@ -309,11 +380,11 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
             </Panel>
           </div>
 
-          <Panel title={`5 · ${t.sections.summary}`}>
+          <Panel title={route ? `3 · ${rt.summary}` : `5 · ${t.sections.summary}`}>
             <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-divider pt-2">
-              <Def label={f.unit}>{txt(r.unit)}</Def>
-              <Def label={f.contacts}>{txt(r.contacts)}</Def>
-              <Def label={f.summary} wide>
+              {!route && <Def label={f.unit}>{txt(r.unit)}</Def>}
+              {!route && <Def label={f.contacts}>{txt(r.contacts)}</Def>}
+              <Def label={route ? rt.summary : f.summary} wide>
                 {txt(r.summary) && <span className="whitespace-pre-line">{txt(r.summary)}</span>}
               </Def>
             </dl>
@@ -361,14 +432,16 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
         </div>
 
         <aside className="flex w-full flex-none flex-col gap-3 lg:sticky lg:top-16 lg:w-[280px]">
-          <Panel title={t.position} action={r.coords && <Link href={`/${lang}/map?record=${r.id}`} className="gn-btn gn-btn-sm">{t.openOnMap}</Link>}>
-            {r.coords ? (
+          <Panel title={route ? rt.track : t.position} action={r.coords && <Link href={`/${lang}/map?record=${r.id}`} className="gn-btn gn-btn-sm">{t.openOnMap}</Link>}>
+            {r.coords || line ? (
               <MiniMap
-                records={sameProject}
+                records={route ? points : sameProject}
                 project={r.project}
                 area={area}
-                highlight={r.id}
-                height={200}
+                highlight={route ? null : r.id}
+                tracks={tracks}
+                pointLabel={mapLabel}
+                height={route ? 240 : 200}
                 fitKey={r.id}
                 labels={miniLabels(tmap, t.mapAria)}
                 onSelect={(rid) => rid !== r.id && router.push(`/${lang}/records/${rid}`)}
@@ -377,7 +450,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
               <div className="gn-placeholder h-[120px]">—</div>
             )}
             {outsideM != null && <p className="m-0 mt-2 text-[12px] text-danger">{fill(t.outsideAreaShort, { d: distanceText(outsideM, t, lang) })}</p>}
-            {prevInProject && r.coords && (
+            {!parent && !route && prevInProject && r.coords && (
               <p className="m-0 mt-2 text-muted">
                 {/* «Предыдущая в проекте: {id} · {d}» — номер делаем ссылкой */}
                 {t.previous.split("{id}")[0]}
@@ -386,6 +459,55 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
               </p>
             )}
           </Panel>
+
+          {route && (
+            <Panel title={rt.stats}>
+              <dl className="m-0">
+                {[
+                  [rt.totalKm, r.trackKm != null ? distanceText(r.trackKm * 1000, t, lang) : null],
+                  [rt.pointsCount, points.length],
+                  [rt.durationLabel, durationText(durationMin(r.date, r.endDate), t)],
+                ].map(([k, val]) => (
+                  <div key={k} className="flex justify-between gap-2 border-t border-divider py-[7px]">
+                    <dt>{k}</dt>
+                    <dd className="m-0 tabular-nums text-muted">{val ?? "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Link href={`/${lang}/records/new?route=${r.id}`} className="gn-btn mt-2 w-full hover:no-underline">
+                {points.length ? rt.nextPoint : rt.addPoint}
+              </Link>
+            </Panel>
+          )}
+
+          {parent && (
+            <Panel title={`${rt.title} ${routeLabel(parent)}`} action={<span className="text-[12px] text-muted">{at + 1} / {siblings.length}</span>}>
+              <div className="flex gap-2">
+                {prevPoint ? (
+                  <Link href={`/${lang}/records/${prevPoint.id}`} className="gn-btn flex-1 hover:no-underline" title={rt.prevPoint}>
+                    ← {pointLabel(prevPoint.routePoint, t)}
+                  </Link>
+                ) : (
+                  <span className="flex-1" />
+                )}
+                {nextPoint ? (
+                  <Link href={`/${lang}/records/${nextPoint.id}`} className="gn-btn flex-1 hover:no-underline" title={rt.nextPointNav}>
+                    {pointLabel(nextPoint.routePoint, t)} →
+                  </Link>
+                ) : (
+                  <span className="flex-1" />
+                )}
+              </div>
+              {prevPoint?.coords && r.coords && (
+                <p className="m-0 mt-2 text-muted">
+                  {rt.pointCols.dist}: {distanceText(distanceM(prevPoint.coords, r.coords), t, lang)}
+                </p>
+              )}
+              <Link href={`/${lang}/records/new?route=${parent.id}`} className="gn-btn gn-btn-primary mt-2 w-full hover:no-underline">
+                {rt.nextPoint}
+              </Link>
+            </Panel>
+          )}
 
           <Panel title={t.completeness}>
             <ul className="m-0 list-none p-0">
@@ -396,9 +518,11 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
                 ["samples", done.samples],
                 ["photos", done.photos],
                 ["summary", done.summary],
-              ].map(([k, v]) => (
+              ]
+                .filter(([k]) => !route || ["station", "photos", "summary"].includes(k))
+                .map(([k, v]) => (
                 <li key={k} className="flex justify-between border-t border-divider py-[7px]">
-                  <span>{t.sections[k]}</span>
+                  <span>{route ? (k === "station" ? rt.title : k === "summary" ? rt.summary : t.sections[k]) : t.sections[k]}</span>
                   <span className={v ? "text-muted" : "text-danger"}>{typeof v === "number" ? v : v ? t.ready : t.empty}</span>
                 </li>
               ))}
@@ -470,6 +594,74 @@ function Materials({ r, lang, t, tlib, onDetach }) {
       ) : (
         <p className="m-0 text-muted">{t.materialsEmpty}</p>
       )}
+    </Panel>
+  );
+}
+
+// Точки маршрута: таблица по порядку номеров, расстояние от предыдущей точки,
+// описание интервала; стрелки меняют порядок (номера пересчитываются 1…n)
+function RoutePoints({ route, points, lang, t, types, onMove }) {
+  const rt = t.route;
+  const txt = (v) => localText(v, lang);
+  return (
+    <Panel
+      title={`2 · ${rt.points}${points.length ? ` · ${points.length}` : ""}`}
+      action={
+        <Link href={`/${lang}/records/new?route=${route.id}`} className="gn-btn gn-btn-sm hover:no-underline">
+          {rt.addPoint}
+        </Link>
+      }
+    >
+      {points.length ? (
+        <div className="overflow-x-auto">
+          <table className="gn-table min-w-[620px]">
+            <thead>
+              <tr>
+                {["n", "record", "type", "rock", "dist", "interval"].map((c) => (
+                  <th key={c} scope="col">
+                    {rt.pointCols[c]}
+                  </th>
+                ))}
+                <th scope="col">
+                  <span className="sr-only">↑↓</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {points.map((p, i) => {
+                const prev = points[i - 1];
+                const label = pointLabel(p.routePoint, t);
+                return (
+                  <tr key={p.id} className="cursor-default">
+                    <td className="whitespace-nowrap font-semibold">{label}</td>
+                    <td className="whitespace-nowrap">
+                      <Link href={`/${lang}/records/${p.id}`}>{p.id}</Link>
+                      {p.draft && <span className="text-muted"> · {t.draftTag}</span>}
+                    </td>
+                    <td className="whitespace-nowrap">{types[p.type]}</td>
+                    <td className="max-w-[160px] truncate">{txt(p.rock) || "—"}</td>
+                    <td className="whitespace-nowrap tabular-nums text-muted">{prev?.coords && p.coords ? distanceText(distanceM(prev.coords, p.coords), t, lang) : "—"}</td>
+                    <td className="min-w-[180px] text-muted">
+                      <span className="line-clamp-2">{txt(p.interval) || "—"}</span>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <button type="button" className="gn-btn gn-btn-ghost size-7 min-h-7 px-0" disabled={i === 0} aria-label={fill(rt.moveUp, { p: label })} title={fill(rt.moveUp, { p: label })} onClick={() => onMove(i, -1)}>
+                        ↑
+                      </button>
+                      <button type="button" className="gn-btn gn-btn-ghost size-7 min-h-7 px-0" disabled={i === points.length - 1} aria-label={fill(rt.moveDown, { p: label })} title={fill(rt.moveDown, { p: label })} onClick={() => onMove(i, 1)}>
+                        ↓
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="m-0 border-t border-divider pt-2 text-muted">{rt.pointsEmpty}</p>
+      )}
+      <p className="m-0 mt-2 text-[12px] text-muted">{rt.pointsHint}</p>
     </Panel>
   );
 }

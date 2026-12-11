@@ -36,6 +36,9 @@ import { PhotoThumb, PhotoViewer, isImage, removePhotoFiles, savePhoto, sizeText
 import { SketchThumb } from "./Sketch";
 import { SketchEditor } from "./SketchEditor";
 import { PickPointDialog } from "./PickPointDialog";
+import { TrackDialog } from "./TrackDialog";
+import { isRoute, kmOf, lineLengthM, nextPointNo, nextRouteNo, parseTrack, pointLabel, pointRowFromRecord, routeLabel, routeLine, routePoints, rowCoords, rowsLine } from "@/lib/routes";
+import { RoutePointsEditor } from "./RoutePointsEditor";
 import { Stereonet } from "./Stereonet";
 import { distanceText, useRecordOrStatus } from "./RecordView";
 import { useCoordFormat } from "@/lib/coord-format-store";
@@ -66,6 +69,18 @@ function toForm(r, lang) {
     datum: r.datum ?? "wgs84",
     place: txt(r.place),
     trackKm: str(r.trackKm),
+    // Маршрут
+    routeNo: r.routeNo ?? "",
+    endDate: r.endDate ?? "",
+    crew: txt(r.crew),
+    goal: txt(r.goal),
+    weather: txt(r.weather),
+    track: r.track ?? [],
+    points: [], // строки редактора точек маршрута (RoutePointsEditor), заполняют страницы
+    // Точка маршрута
+    routeId: r.routeId ?? "",
+    routePoint: str(r.routePoint),
+    interval: txt(r.interval),
     layers: str(r.layers),
     rocks: (() => {
       const list = recordRocks(r).map((x) => ({
@@ -93,8 +108,14 @@ function toForm(r, lang) {
 }
 
 function fromForm(v) {
-  const lat = num(v.lat);
-  const lon = num(v.lon);
+  const route = v.type === "route";
+  const track = route && v.track.length >= 2 ? v.track : null;
+  // Линия маршрута: трек, если его задали, иначе — по точкам маршрута
+  const byPoints = route ? rowsLine(v.points) : [];
+  const start = track?.[0] ?? byPoints[0] ?? null;
+  // У маршрута точка записи — начало линии (для карты, списков и поиска)
+  const lat = route ? (start ? start[0] : null) : num(v.lat);
+  const lon = route ? (start ? start[1] : null) : num(v.lon);
   // Пустые блоки пород не сохраняем
   const rocks = v.rocks
     .map((x) => ({
@@ -114,11 +135,24 @@ function fromForm(v) {
     project: v.project || null,
     author: v.author,
     // Храним WGS 84; введённые в другом датуме числа — отдельно (lib/datum.js)
-    coords: lat != null && lon != null ? { ...toWgs84(lat, lon, v.datum), acc: num(v.acc), alt: num(v.alt) } : null,
-    coordsSrc: lat != null && lon != null && v.datum !== "wgs84" ? { lat, lon } : null,
-    datum: v.datum,
+    coords: route
+      ? start && { lat, lon, acc: null, alt: null }
+      : lat != null && lon != null ? { ...toWgs84(lat, lon, v.datum), acc: num(v.acc), alt: num(v.alt) } : null,
+    coordsSrc: !route && lat != null && lon != null && v.datum !== "wgs84" ? { lat, lon } : null,
+    datum: route ? "wgs84" : v.datum,
     place: v.place.trim(),
-    trackKm: v.type === "route" ? num(v.trackKm) : null,
+    // Длина — по треку, без трека — введённая вручную
+    // Длина считается сама: по треку, иначе по точкам; вручную — только если нет ни того, ни другого
+    trackKm: route ? (track ? kmOf(track) : byPoints.length >= 2 ? kmOf(byPoints) : num(v.trackKm)) : null,
+    track,
+    routeNo: route ? v.routeNo.trim() || null : null,
+    endDate: route ? v.endDate || null : null,
+    crew: route ? v.crew.trim() : null,
+    goal: route ? v.goal.trim() : null,
+    weather: route ? v.weather.trim() : null,
+    routeId: !route && v.routeId ? v.routeId : null,
+    routePoint: !route && v.routeId ? num(v.routePoint) : null,
+    interval: !route && v.routeId ? v.interval.trim() : null,
     layers: v.type === "well" ? num(v.layers) : null,
     rocks,
     // Сводка для списков, поиска и карты: названия всех пород, описание первой
@@ -135,6 +169,46 @@ function fromForm(v) {
 }
 
 const emptyRock = () => ({ id: uid("rk"), name: "", share: "", color: "", grain: "", texture: "", minerals: "", weathering: "", alteration: "", fossils: "" });
+
+// Новая точка маршрута из строки редактора: обычная запись, привязанная к маршруту.
+// Без координат — черновик (дозаполнить на странице точки).
+function newPointRecord(row, n, routeId, route, draft) {
+  const c = rowCoords(row);
+  const rock = row.rock.trim();
+  return {
+    ...EMPTY_RECORD,
+    sketches: [],
+    date: route.date,
+    type: row.type,
+    project: route.project,
+    author: route.author,
+    coords: c ? { ...c, acc: null, alt: null } : null,
+    coordsSrc: null,
+    datum: "wgs84",
+    place: "",
+    rocks: rock ? [{ ...emptyRock(), name: rock }] : [],
+    rock: rock || null,
+    details: {},
+    unit: "",
+    contacts: "",
+    summary: "",
+    routeId,
+    routePoint: n,
+    interval: row.interval.trim(),
+    draft: draft || !c,
+  };
+}
+
+// Изменения существующей точки: номер, интервал и координаты (если их поправили)
+function pointPatch(rec, row, n) {
+  const c = rowCoords(row);
+  const moved = c && (!rec.coords || rec.coords.lat.toFixed(6) !== c.lat.toFixed(6) || rec.coords.lon.toFixed(6) !== c.lon.toFixed(6));
+  return {
+    routePoint: n,
+    interval: row.interval.trim(),
+    ...(moved && { coords: { ...c, acc: null, alt: rec.coords?.alt ?? null }, coordsSrc: null, datum: "wgs84" }),
+  };
+}
 
 const EMPTY_RECORD = {
   type: "outcrop",
@@ -153,22 +227,37 @@ export function NewRecordForm(props) {
   if (!ready) return <p className="m-0 p-4 text-muted">{props.t.loading}</p>;
 
   const id = nextRecordId(records);
-  const project = params.get("project");
+  // ?route=GN-0139 — следующая точка маршрута: проект и номер точки подставляются
+  const route = records.find((x) => x.id === params.get("route") && isRoute(x)) ?? null;
+  const project = route?.project ?? params.get("project");
+  const type = route ? "outcrop" : RECORD_TYPES.includes(params.get("type")) ? params.get("type") : "outcrop";
   // ?lat=&lon= — точка, поставленная на карте
   const lat = Number(params.get("lat"));
   const lon = Number(params.get("lon"));
   const coords = params.get("lat") && params.get("lon") && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, acc: null, alt: null } : null;
-  const initial = toForm({ ...EMPTY_RECORD, date: nowIso(), project, coords }, props.lang);
+  const initial = toForm(
+    {
+      ...EMPTY_RECORD,
+      type,
+      date: nowIso(),
+      project,
+      coords,
+      ...(route && { routeId: route.id, routePoint: nextPointNo(records, route.id) }),
+    },
+    props.lang
+  );
   return (
     <RecordForm
       {...props}
       // Next.js сохраняет состояние страницы между переходами — после сохранения
       // номер меняется, и ключ заставляет форму начаться заново, с пустыми полями
-      key={`${id}-${project ?? ""}-${coords ? `${lat},${lon}` : ""}`}
+      key={`${id}-${project ?? ""}-${coords ? `${lat},${lon}` : ""}-${route?.id ?? type}`}
       id={id}
       initial={initial}
-      onSubmit={(data, draft) => {
+      onSubmit={(data, draft, points) => {
         const id = create({ ...data, draft });
+        // Маршрут сохраняется вместе с точками: каждая — отдельная запись
+        points?.forEach((row, i) => create(newPointRecord(row, i + 1, id, data, draft)));
         router.push(`/${props.lang}/records/${id}`);
       }}
     />
@@ -176,13 +265,15 @@ export function NewRecordForm(props) {
 }
 
 export function EditRecordForm({ id, ...props }) {
-  const { update, remove, ready } = useRecords();
+  const { records, create, update, remove, ready } = useRecords();
   const router = useRouter();
   const { r, status } = useRecordOrStatus(id, props.t, props.lang);
   if (!r) return status;
   // Пока хранилище не готово, r — копия с сервера (демо-данные без правок пользователя);
   // форма берёт начальные значения один раз, поэтому ждём настоящую запись
   if (!ready) return <p className="m-0 p-4 text-muted">{props.t.loading}</p>;
+  const initial = toForm(r, props.lang);
+  if (isRoute(r)) initial.points = routePoints(records, r.id).map((p) => pointRowFromRecord(p, (x) => localText(x, props.lang)));
 
   return (
     <RecordForm
@@ -190,14 +281,28 @@ export function EditRecordForm({ id, ...props }) {
       key={r.id}
       id={r.id}
       editing={r}
-      initial={toForm(r, props.lang)}
-      onSubmit={(data, draft) => {
+      initial={initial}
+      onSubmit={(data, draft, points) => {
         update(r.id, { ...data, draft });
+        if (points) {
+          const kept = new Set();
+          points.forEach((row, i) => {
+            const rec = row.recId && records.find((x) => x.id === row.recId);
+            if (rec) {
+              kept.add(rec.id);
+              update(rec.id, pointPatch(rec, row, i + 1));
+            } else create(newPointRecord(row, i + 1, r.id, data, draft));
+          });
+          // Убранные из списка точки остаются обычными записями
+          for (const p of routePoints(records, r.id)) if (!kept.has(p.id)) update(p.id, { routeId: null, routePoint: null });
+        }
         router.push(`/${props.lang}/records/${r.id}`);
       }}
       onDelete={() => {
         const sk = r.sketches ?? [];
         removePhotoFiles([...r.photos, ...sk, ...sk.map((x) => ({ file: x.photo }))]);
+        // Точки удалённого маршрута остаются обычными записями
+        if (isRoute(r)) for (const p of routePoints(records, r.id)) update(p.id, { routeId: null, routePoint: null });
         remove(r.id);
         router.push(`/${props.lang}/records`);
       }}
@@ -219,12 +324,17 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
   const [gps, setGps] = useState(null); // null | "busy" | текст ошибки
   const [picking, setPicking] = useState(false); // «Указать на карте»: открыто окно выбора точки
   const closePicking = useCallback(() => setPicking(false), []);
+  // Подпись точки на карте: «GN-0138 · Т-1»
+  const mapLabel = useCallback((r) => (r.routeId && r.routePoint != null ? `${r.id} · ${pointLabel(r.routePoint, t)}` : r.id), [t]);
   const [uploading, setUploading] = useState(0);
   const [photoError, setPhotoError] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const [viewing, setViewing] = useState(null); // индекс фото в просмотре
   const [sketching, setSketching] = useState(null); // { sketch? } — открыт редактор зарисовки
   const fileInput = useRef(null);
+  const [drawingTrack, setDrawingTrack] = useState(false); // окно «Нарисовать на карте»
+  const [trackMsg, setTrackMsg] = useState(null); // { ok, text } — итог загрузки файла трека
+  const trackInput = useRef(null);
   // Файлы, загруженные в этой форме: при «Отмене» их нужно удалить
   const added = useRef(new Set());
 
@@ -234,6 +344,47 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
     if (invalid[k]) setInvalid((s) => ({ ...s, [k]: false }));
   };
   const bind = (k) => ({ value: v[k], onChange: (e) => set(k)(e.target.value) });
+
+  // ---------- Маршрут ----------
+  const rt = t.route;
+  const route = v.type === "route";
+  const others = records.filter((x) => x.id !== id);
+  // Маршруты проекта, к которым можно привязать точку
+  const projectRoutes = others.filter((x) => isRoute(x) && x.project === v.project).sort((a, b) => b.date.localeCompare(a.date));
+  const parentRoute = !route && v.routeId ? others.find((x) => x.id === v.routeId) ?? null : null;
+  const suggestedNo = nextRouteNo(others, v.project, rt.noTpl);
+  const parentPoints = parentRoute ? routePoints(others, parentRoute.id) : [];
+
+  function setProject(val) {
+    // Маршрут другого проекта к точке не подходит
+    setV((s) => ({ ...s, project: val, ...(s.routeId && others.find((x) => x.id === s.routeId)?.project !== val ? { routeId: "", routePoint: "" } : null) }));
+    if (invalid.project) setInvalid((s) => ({ ...s, project: false }));
+  }
+
+  function setRoute(val) {
+    setV((s) => ({ ...s, routeId: val, routePoint: val ? String(nextPointNo(others, val)) : "" }));
+  }
+
+  function setPoints(rows) {
+    setV((s) => ({ ...s, points: rows }));
+    if (invalid.points || invalid.trackKm) setInvalid((s) => ({ ...s, points: null, trackKm: false }));
+  }
+
+  function setTrack(line) {
+    setV((s) => ({ ...s, track: line, ...(line.length >= 2 ? { trackKm: String(kmOf(line)) } : null) }));
+    if (invalid.trackKm) setInvalid((s) => ({ ...s, trackKm: false }));
+  }
+
+  async function importTrack(file) {
+    if (!file) return;
+    let line = null;
+    try {
+      line = parseTrack(await file.text(), file.name);
+    } catch {}
+    if (!line) return setTrackMsg({ ok: false, text: fill(rt.trackFileError, { name: file.name }) });
+    setTrack(line);
+    setTrackMsg({ ok: true, text: fill(rt.trackFileOk, { name: file.name, n: line.length }) });
+  }
 
   // Строки таблиц (замеры, образцы, фото)
   const setRow = (list, rowId, patch) => set(list)(v[list].map((x) => (x.id === rowId ? { ...x, ...patch } : x)));
@@ -353,15 +504,22 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
     const lon = num(v.lon);
     const coordsBad = lat == null || lon == null || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180);
     // Черновик можно сохранить без координат (дозаполнить позже), но введённое должно быть верным
-    const skipPlace = asDraft && (v.type === "route" ? v.trackKm === "" : v.lat === "" && v.lon === "");
+    // У маршрута длина берётся из трека, точек или вводится вручную
+    const hasTrack = v.track.length >= 2 || rowsLine(v.points).length >= 2;
+    const skipPlace = asDraft && (route ? !hasTrack && v.trackKm === "" : v.lat === "" && v.lon === "");
+    // Точка маршрута без верных координат: в черновике можно оставить поля пустыми
+    const badPoint = route ? v.points.findIndex((row) => !rowCoords(row) && !(asDraft && row.lat === "" && row.lon === "")) : -1;
 
     if (!v.project) {
       err = f.errProject;
       bad.project = true;
-    } else if (!skipPlace && (v.type === "route" ? !(num(v.trackKm) > 0) : coordsBad)) {
+    } else if (badPoint >= 0) {
+      err = fill(rt.errPointCoords, { p: pointLabel(badPoint + 1, t) });
+      bad.points = new Set([v.points[badPoint].id]);
+    } else if (!skipPlace && (route ? !hasTrack && !(num(v.trackKm) > 0) : coordsBad)) {
       // У маршрута вместо точки — трек; у остальных типов координаты обязательны
       if (v.type === "route") {
-        err = f.errTrack;
+        err = rt.errRouteLength;
         bad.trackKm = true;
       } else {
         err = f.errCoords;
@@ -390,7 +548,16 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
     const before = [...initial.photos, ...initial.sketches, ...initial.sketches.map((x) => ({ file: x.photo }))];
     removePhotoFiles(before.filter((p) => p.file && !kept.has(p.file)));
     added.current.clear();
-    onSubmit(fromForm(v), asDraft);
+    // Номер маршрута и точки, если их не ввели, — следующие по порядку
+    onSubmit(
+      fromForm({
+        ...v,
+        routeNo: route ? v.routeNo.trim() || suggestedNo : v.routeNo,
+        routePoint: !route && v.routeId && v.routePoint === "" ? String(nextPointNo(others, v.routeId)) : v.routePoint,
+      }),
+      asDraft,
+      route ? v.points : null
+    );
   }
 
   const projectLabel = (p) => projectName(p, tp.projectTpl);
@@ -398,12 +565,20 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
   const lat = num(v.lat);
   const lon = num(v.lon);
   // Точка в WGS 84 — для карты, района работ и показа в выбранном формате
-  const here = lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? toWgs84(lat, lon, v.datum) : null;
+  const here = !route && lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? toWgs84(lat, lon, v.datum) : null;
   // Точка вне района работ проекта — только предупреждение, сохранять не мешает
   const area = areas.get(v.project) ?? null;
   const outsideM = area && here && !pointInArea(area.geometry, here.lat, here.lon) ? distanceToAreaM(area.geometry, here.lat, here.lon) : null;
   // Соседние станции проекта; сама точка записи — отдельным маркером (pick)
   const neighbours = records.filter((x) => x.project === v.project && x.coords && x.id !== id);
+  // Трек на карте: у маршрута — свой (или линия по точкам), у точки — трек её маршрута
+  const pointsLine = route ? rowsLine(v.points) : [];
+  const trackLine = route ? (v.track.length >= 2 ? v.track : pointsLine.length >= 2 ? pointsLine : null) : parentRoute ? routeLine(parentRoute, parentPoints) : null;
+  // Точки маршрута из формы — на карту (новые ещё не записи)
+  const formPoints = route
+    ? v.points.map((row, i) => ({ row, c: rowCoords(row), n: i + 1 })).filter((x) => x.c).map((x) => ({ id: pointLabel(x.n, t), type: x.row.type, coords: x.c, measurements: [] }))
+    : [];
+  const tracks = trackLine ? [{ id: route ? id : parentRoute.id, line: trackLine, color: "#cf222e", dashed: route ? v.track.length < 2 : !(parentRoute.track?.length >= 2) }] : undefined;
 
   const opt = (list, labels) => [
     <option key="" value="">
@@ -441,17 +616,17 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
             <span className="gn-tag">{editing ? f.editTitle : f.newTitle}</span>
           </div>
 
-          {/* 1 · Станция */}
-          <Panel title={`1 · ${t.sections.station}`}>
+          {/* 1 · Станция (у маршрута — сведения о маршруте) */}
+          <Panel title={`1 · ${route ? rt.title : t.sections.station}`}>
             <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-              <Field label={fl.date}>
+              <Field label={route ? rt.start : fl.date}>
                 <input type="datetime-local" className="gn-input" {...bind("date")} />
               </Field>
               <Field label={fl.author}>
                 <input className="gn-input" value={nameOf(v.author)} readOnly />
               </Field>
               <Field label={`${fl.project} *`}>
-                <Select value={v.project} onChange={set("project")} invalid={invalid.project}>
+                <Select value={v.project} onChange={setProject} invalid={invalid.project}>
                   <option value="">{f.chooseProject}</option>
                   {activeProjects.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -470,53 +645,70 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 </Select>
               </Field>
 
-              <Field label={`${fl.lat}${v.type === "route" ? "" : " *"}`}>
-                <input className="gn-input tabular-nums" inputMode="decimal" placeholder="41.31234" aria-invalid={invalid.lat || undefined} {...bind("lat")} />
-              </Field>
-              <Field label={`${fl.lon}${v.type === "route" ? "" : " *"}`}>
-                <input className="gn-input tabular-nums" inputMode="decimal" placeholder="69.24012" aria-invalid={invalid.lon || undefined} {...bind("lon")} />
-              </Field>
-              {(cf !== "dd" || v.datum !== "wgs84") && (
-                <Field label={cf === "utm" ? "UTM" : cf === "dms" ? "DMS" : "WGS 84"}>
-                  <output className="gn-input flex items-center tabular-nums text-muted" aria-live="polite">
-                    {here ? coordText(here.lat, here.lon, cf) : "—"}
-                  </output>
-                </Field>
-              )}
-              <Field label={fl.datum}>
-                <Select value={v.datum} onChange={set("datum")}>
-                  {DATUMS.map((x) => (
-                    <option key={x} value={x}>
-                      {t.datums[x]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={fl.acc}>
-                <input className="gn-input tabular-nums" inputMode="numeric" placeholder="±5" {...bind("acc")} />
-              </Field>
+              {route ? (
+                <>
+                  <Field label={rt.endDate}>
+                    <input type="datetime-local" className="gn-input" min={v.date} {...bind("endDate")} />
+                  </Field>
+                  <Field label={rt.no}>
+                    <input className="gn-input" placeholder={suggestedNo} {...bind("routeNo")} />
+                  </Field>
+                  <Field label={rt.crew} className="col-span-2">
+                    <input className="gn-input" placeholder={rt.crewPlaceholder} {...bind("crew")} />
+                  </Field>
+                  <Field label={rt.weather} className="col-span-2">
+                    <input className="gn-input" placeholder={rt.weatherPlaceholder} {...bind("weather")} />
+                  </Field>
+                  <Field label={rt.goal} className="col-span-2">
+                    <input className="gn-input" placeholder={rt.goalPlaceholder} {...bind("goal")} />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field label={`${fl.lat} *`}>
+                    <input className="gn-input tabular-nums" inputMode="decimal" placeholder="41.31234" aria-invalid={invalid.lat || undefined} {...bind("lat")} />
+                  </Field>
+                  <Field label={`${fl.lon} *`}>
+                    <input className="gn-input tabular-nums" inputMode="decimal" placeholder="69.24012" aria-invalid={invalid.lon || undefined} {...bind("lon")} />
+                  </Field>
+                  {(cf !== "dd" || v.datum !== "wgs84") && (
+                    <Field label={cf === "utm" ? "UTM" : cf === "dms" ? "DMS" : "WGS 84"}>
+                      <output className="gn-input flex items-center tabular-nums text-muted" aria-live="polite">
+                        {here ? coordText(here.lat, here.lon, cf) : "—"}
+                      </output>
+                    </Field>
+                  )}
+                  <Field label={fl.datum}>
+                    <Select value={v.datum} onChange={set("datum")}>
+                      {DATUMS.map((x) => (
+                        <option key={x} value={x}>
+                          {t.datums[x]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label={fl.acc}>
+                    <input className="gn-input tabular-nums" inputMode="numeric" placeholder="±5" {...bind("acc")} />
+                  </Field>
 
-              <Field label={fl.alt}>
-                <input className="gn-input tabular-nums" inputMode="numeric" {...bind("alt")} />
-              </Field>
-              {v.type === "route" && (
-                <Field label={`${fl.trackKm} *`}>
-                  <input className="gn-input tabular-nums" inputMode="decimal" aria-invalid={invalid.trackKm || undefined} {...bind("trackKm")} />
-                </Field>
+                  <Field label={fl.alt}>
+                    <input className="gn-input tabular-nums" inputMode="numeric" {...bind("alt")} />
+                  </Field>
+                  {v.type === "well" && (
+                    <Field label={fl.layers}>
+                      <input className="gn-input tabular-nums" inputMode="numeric" {...bind("layers")} />
+                    </Field>
+                  )}
+                  <div className="col-span-2 flex flex-wrap items-end gap-2">
+                    <button type="button" className="gn-btn" onClick={locate} disabled={gps === "busy"}>
+                      {gps === "busy" ? f.gpsBusy : f.fromGps}
+                    </button>
+                    <button type="button" className="gn-btn" aria-haspopup="dialog" onClick={() => setPicking(true)}>
+                      {f.pickOnMap}
+                    </button>
+                  </div>
+                </>
               )}
-              {v.type === "well" && (
-                <Field label={fl.layers}>
-                  <input className="gn-input tabular-nums" inputMode="numeric" {...bind("layers")} />
-                </Field>
-              )}
-              <div className="col-span-2 flex flex-wrap items-end gap-2">
-                <button type="button" className="gn-btn" onClick={locate} disabled={gps === "busy"}>
-                  {gps === "busy" ? f.gpsBusy : f.fromGps}
-                </button>
-                <button type="button" className="gn-btn" aria-haspopup="dialog" onClick={() => setPicking(true)}>
-                  {f.pickOnMap}
-                </button>
-              </div>
             </div>
             {gps && gps !== "busy" && <p className="m-0 mt-2 text-danger">{gps}</p>}
             {outsideM != null && (
@@ -524,9 +716,103 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 {fill(t.outsideArea, { d: distanceText(outsideM, t, lang) })}
               </p>
             )}
-            <textarea className="gn-input mt-2.5 h-14 resize-y" aria-label={fl.place} placeholder={f.placePlaceholder} {...bind("place")} />
+            <textarea className="gn-input mt-2.5 h-14 resize-y" aria-label={fl.place} placeholder={route ? rt.placePlaceholder : f.placePlaceholder} {...bind("place")} />
+
+            {/* Точка маршрута: привязка к маршруту проекта, номер и описание интервала */}
+            {!route && (projectRoutes.length > 0 || v.routeId) && (
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5 border-t border-divider pt-2.5 md:grid-cols-4">
+                <Field label={rt.partOf} className="col-span-2">
+                  <Select value={v.routeId} onChange={setRoute}>
+                    <option value="">{rt.none}</option>
+                    {projectRoutes.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {routeLabel(x)} · {x.id} · {x.date.slice(0, 10)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {v.routeId && (
+                  <>
+                    <Field label={rt.pointNo}>
+                      <input className="gn-input tabular-nums" inputMode="numeric" placeholder={String(nextPointNo(others, v.routeId))} {...bind("routePoint")} />
+                    </Field>
+                    <div className="flex items-end pb-1.5 text-[12px] text-muted">
+                      {num(v.routePoint) != null && `${routeLabel(parentRoute)} · ${pointLabel(num(v.routePoint), t)}`}
+                    </div>
+                    <Field label={num(v.routePoint) === 1 ? rt.intervalFirst : rt.interval} className="col-span-full">
+                      <textarea className="gn-input h-14 resize-y" placeholder={rt.intervalPlaceholder} {...bind("interval")} />
+                    </Field>
+                  </>
+                )}
+              </div>
+            )}
           </Panel>
 
+          {/* 2 · Точки маршрута: сначала точки, расстояния и длина считаются сами */}
+          {route && (
+            <Panel title={`2 · ${rt.points}${v.points.length ? ` · ${v.points.length}` : ""}`}>
+              <RoutePointsEditor
+                rows={v.points}
+                onChange={setPoints}
+                invalid={invalid.points}
+                neighbours={neighbours.filter((x) => !v.points.some((row) => row.recId === x.id))}
+                project={v.project || null}
+                area={area}
+                cf={cf}
+                t={t}
+                f={f}
+                types={types}
+                lang={lang}
+                labels={miniLabels(tmap, rt.mapAria)}
+                mapLabel={mapLabel}
+              />
+            </Panel>
+          )}
+
+          {/* 3 · Трек (необязательно): точный трек GPS вместо линии по точкам */}
+          {route && (
+            <Panel
+              title={`3 · ${rt.trackOptional}`}
+              action={v.track.length >= 2 && <span className="text-[12px] tabular-nums text-muted">{fill(rt.trackLength, { d: distanceText(lineLengthM(v.track), t, lang) })} · {fill(rt.trackVertices, { n: v.track.length })}</span>}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="gn-btn" aria-haspopup="dialog" onClick={() => setDrawingTrack(true)}>
+                  {v.track.length >= 2 ? rt.trackEdit : rt.trackDraw}
+                </button>
+                <button type="button" className="gn-btn" onClick={() => trackInput.current?.click()}>
+                  {rt.trackImport}
+                </button>
+                <input
+                  ref={trackInput}
+                  type="file"
+                  accept=".gpx,.kml,.geojson,.json"
+                  hidden
+                  onChange={(e) => {
+                    importTrack(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                {v.track.length > 0 && (
+                  <button type="button" className="gn-btn gn-btn-ghost" onClick={() => setTrack([])}>
+                    {rt.trackClear}
+                  </button>
+                )}
+              </div>
+              {trackMsg && <p className={`m-0 mt-2 text-[12px] ${trackMsg.ok ? "text-muted" : "text-danger"}`} role="status">{trackMsg.text}</p>}
+              <p className="m-0 mt-2 text-[12px] text-muted">{v.track.length >= 2 ? rt.lengthByTrackNote : rt.trackOptionalHint}</p>
+              {v.track.length < 2 && pointsLine.length < 2 && (
+                <div className="mt-2.5 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+                  <Field label={rt.trackManual}>
+                    <input className="gn-input tabular-nums" inputMode="decimal" placeholder={rt.trackManualHint} aria-invalid={invalid.trackKm || undefined} {...bind("trackKm")} />
+                  </Field>
+                </div>
+              )}
+            </Panel>
+          )}
+
+          {/* Породы и замеры — у точек; у маршрута их описывают в точках */}
+          {!route && (
+          <>
           {/* 2 · Описание пород: в точке их может быть несколько */}
           <Panel title={`2 · ${t.sections.rock}`} action={v.rocks.length > 1 && <span className="text-[12px] text-muted">{fill(f.rocksCount, { n: v.rocks.length })}</span>}>
             <datalist id="gn-rocks">
@@ -685,8 +971,12 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
             </div>
           </Panel>
 
-          {/* 4 · Образцы и фото */}
+          </>
+          )}
+
+          {/* 4 · Образцы и фото (у маршрута — только фото) */}
           <div className="flex flex-col gap-3 md:flex-row md:items-start">
+            {!route && (
             <Panel title={`4 · ${t.sections.samples}`} className="min-w-0 flex-1">
               <ul className="m-0 list-none p-0">
                 {v.samples.map((s) => (
@@ -725,6 +1015,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 {f.addSample}
               </button>
             </Panel>
+            )}
 
             <Panel
               title={t.sections.photos}
@@ -815,16 +1106,18 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
           </div>
 
           {/* 5 · Общее описание */}
-          <Panel title={`5 · ${t.sections.summary}`}>
-            <div className="grid grid-cols-2 gap-2.5">
-              <Field label={fl.unit}>
-                <input className="gn-input" placeholder={f.unitPlaceholder} {...bind("unit")} />
-              </Field>
-              <Field label={fl.contacts}>
-                <input className="gn-input" placeholder={f.contactsPlaceholder} {...bind("contacts")} />
-              </Field>
-            </div>
-            <textarea className="gn-input mt-2.5 h-16 resize-y" aria-label={fl.summary} placeholder={f.summaryPlaceholder} {...bind("summary")} />
+          <Panel title={route ? `4 · ${rt.summary}` : `5 · ${t.sections.summary}`}>
+            {!route && (
+              <div className="mb-2.5 grid grid-cols-2 gap-2.5">
+                <Field label={fl.unit}>
+                  <input className="gn-input" placeholder={f.unitPlaceholder} {...bind("unit")} />
+                </Field>
+                <Field label={fl.contacts}>
+                  <input className="gn-input" placeholder={f.contactsPlaceholder} {...bind("contacts")} />
+                </Field>
+              </div>
+            )}
+            <textarea className="gn-input h-16 resize-y" aria-label={route ? rt.summary : fl.summary} placeholder={route ? rt.summaryPlaceholder : f.summaryPlaceholder} {...bind("summary")} />
 
             <h3 className="m-0 mt-3 mb-1.5 text-[12px] font-normal text-muted">{t.sketch.title}</h3>
             <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">
@@ -877,32 +1170,44 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
             </button>
           </div>
 
-          {editing && <DangerZone f={f} id={id} onDelete={onDelete} />}
+          {editing && <DangerZone f={f} id={id} text={route ? rt.deleteText : f.deleteText} onDelete={onDelete} />}
         </div>
 
         <aside className="flex w-full flex-none flex-col gap-3 lg:sticky lg:top-16 lg:w-[280px]">
           <Panel title={t.position}>
             {/* Превью: точку ставят в окне «Указать на карте» */}
             <MiniMap
-              records={neighbours}
+              records={route ? formPoints : neighbours}
               project={v.project || null}
               area={area}
               pick={here}
+              tracks={tracks}
+              pointLabel={mapLabel}
               height={220}
               // Охват меняется при смене проекта и когда точка уходит далеко (> ~1 км)
-              fitKey={`${v.project}|${here ? `${here.lat.toFixed(2)},${here.lon.toFixed(2)}` : ""}`}
-              labels={miniLabels(tmap, t.mapAria)}
+              fitKey={`${v.project}|${here ? `${here.lat.toFixed(2)},${here.lon.toFixed(2)}` : ""}|${trackLine ? trackLine.length : ""}`}
+              labels={miniLabels(tmap, route ? rt.mapAria : t.mapAria)}
             />
-            <p className="m-0 mt-1.5 text-[12px] text-muted">{here ? coordText(here.lat, here.lon, cf) : f.pickEmpty}</p>
+            <p className="m-0 mt-1.5 text-[12px] text-muted">
+              {route
+                ? trackLine
+                  ? fill(v.track.length >= 2 ? rt.trackLength : rt.lengthByPoints, { d: distanceText(lineLengthM(trackLine), t, lang) })
+                  : rt.lengthNeedsPoints
+                : here
+                  ? coordText(here.lat, here.lon, cf)
+                  : f.pickEmpty}
+            </p>
           </Panel>
           <Panel title={t.completeness}>
             <ul className="m-0 list-none p-0">
-              {Object.entries(done).map(([k, val]) => (
+              {Object.entries(done)
+                .filter(([k]) => !route || ["station", "photos", "summary"].includes(k))
+                .map(([k, val]) => (
                 <li key={k} className="flex justify-between border-t border-divider py-[7px]">
-                  <span>{t.sections[k]}</span>
+                  <span>{route ? (k === "station" ? rt.title : k === "summary" ? rt.summary : t.sections[k]) : t.sections[k]}</span>
                   <span className="text-muted">{typeof val === "number" ? val : val ? t.ready : t.empty}</span>
                 </li>
-              ))}
+                ))}
             </ul>
           </Panel>
           <p className="gn-panel m-0 p-3 text-muted">{t.offlineNote}</p>
@@ -919,6 +1224,25 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
           labels={miniLabels(tmap, t.mapAria)}
           onApply={pickPoint}
           onClose={closePicking}
+        />
+      )}
+      {drawingTrack && (
+        <TrackDialog
+          initial={v.track}
+          records={route ? formPoints : neighbours}
+          project={v.project || null}
+          area={area}
+          t={t}
+          f={f}
+          lang={lang}
+          pointLabel={mapLabel}
+          labels={miniLabels(tmap, rt.mapAria)}
+          onApply={(line) => {
+            setTrack(line);
+            setTrackMsg(null);
+            setDrawingTrack(false);
+          }}
+          onClose={() => setDrawingTrack(false)}
         />
       )}
       {sketching && <SketchEditor sketch={sketching.sketch} photos={v.photos} samples={v.samples} measurements={v.measurements} t={t} onSave={saveSketch} onClose={() => setSketching(null)} />}
@@ -988,7 +1312,7 @@ function IconButton({ label, onClick, children }) {
   );
 }
 
-function DangerZone({ f, id, onDelete }) {
+function DangerZone({ f, id, text, onDelete }) {
   const [confirming, setConfirming] = useState(false);
   return (
     <section className="gn-panel border-danger p-3">
@@ -996,7 +1320,7 @@ function DangerZone({ f, id, onDelete }) {
       <div className="flex flex-wrap items-center gap-3 border-t border-divider pt-2.5">
         <div className="min-w-[200px] flex-1">
           <b>{f.delete}</b>
-          <p className="m-0 text-muted">{confirming ? fill(f.confirmDelete, { id }) : f.deleteText}</p>
+          <p className="m-0 text-muted">{confirming ? fill(f.confirmDelete, { id }) : text}</p>
         </div>
         {confirming ? (
           <>

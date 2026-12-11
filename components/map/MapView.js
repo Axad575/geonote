@@ -12,6 +12,7 @@ import { projectName } from "@/lib/projects";
 import { useProjects } from "@/lib/projects-store";
 import { localText } from "@/lib/records";
 import { useRecords } from "@/lib/records-store";
+import { routeLabel, routeLine, routePoints } from "@/lib/routes";
 import { ImportDialog } from "./ImportDialog";
 import { LeafletMap } from "./LeafletMap";
 import { LayerDetails, PickCard, RecordCard } from "./MapDetails";
@@ -69,6 +70,17 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
         .map(recordPoint),
     [located, hidden]
   );
+  // Треки маршрутов: свой трек или линия по точкам маршрута (пунктиром)
+  const tracks = useMemo(
+    () =>
+      hidden.has("route")
+        ? NONE
+        : own
+            .filter((r) => r.type === "route")
+            .map((r) => ({ id: r.id, line: routeLine(r, routePoints(own, r.id)), dashed: !(r.track?.length >= 2), color: TYPE_COLORS.route, label: `${routeLabel(r)} · ${r.id}` }))
+            .filter((x) => x.line),
+    [own, hidden]
+  );
   const shownLayers = useMemo(() => layers.filter((l) => isPersonal(l) || inProject(l)), [layers, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Районы работ: выбранного проекта или всех видимых
@@ -83,6 +95,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
   // Охват при открытии и смене проекта: точки записей, векторные слои и районы работ
   const fitTo = useMemo(() => {
     const out = located.map((r) => [r.coords.lat, r.coords.lon]);
+    for (const tr of tracks) out.push(...tr.line);
     for (const a of areas) out.push(...areaLatLngs(a.geometry));
     for (const l of shownLayers) {
       if (!l.data) continue;
@@ -93,7 +106,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
       }
     }
     return out;
-  }, [located, shownLayers, areas]);
+  }, [located, shownLayers, areas, tracks]);
   const focusRecord = selected?.kind === "record" ? located.find((r) => r.id === selected.id) : null;
   // Запись из ссылки (?record=) — сразу к ней, иначе охват всех данных
   const [fitKey] = useState(() => (params.get("record") ? "record" : "all"));
@@ -225,6 +238,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
             points={points}
             layers={shownLayers}
             areas={areas}
+            tracks={tracks}
             selected={selected}
             tool={tool}
             pick={pick}

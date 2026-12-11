@@ -22,6 +22,9 @@ export { BASEMAPS };
 //   «draw» — щелчки ставят вершины, двойной щелчок или щелчок по первой вершине замыкает;
 //   «rect» — два щелчка по противоположным углам. У замкнутого контура вершины
 //   перетаскиваются, щелчок по середине стороны добавляет вершину, правый щелчок — удаляет.
+//   edit.line — открытая линия (трек маршрута): не замыкается, середины — между соседними вершинами.
+// tracks: [{ id, line: [[lat, lon]…], color, label }] — треки маршрутов; щелчок выбирает
+//   запись маршрута ({ kind: "record", id }).
 
 
 const SEL_COLOR = "#f5b301";
@@ -40,7 +43,7 @@ function pinHtml(p, on) {
 
 // embed — карта внутри страницы: колесо мыши не масштабирует (чтобы не мешать прокрутке),
 //   пока по карте не щёлкнули
-export function LeafletMap({ basemap = "scheme", customBase = null, points, layers = NONE, areas = NONE, edit = null, selected = null, tool = "cursor", pick = null, fitKey = "", fitPoints = NONE, embed = false, onSelect, onPick, onEdit, onMove, onView, onMeasure, onLocateError, apiRef, labels }) {
+export function LeafletMap({ basemap = "scheme", customBase = null, points, layers = NONE, areas = NONE, tracks = NONE, edit = null, selected = null, tool = "cursor", pick = null, fitKey = "", fitPoints = NONE, embed = false, onSelect, onPick, onEdit, onMove, onView, onMeasure, onLocateError, apiRef, labels }) {
   const el = useRef(null);
   const st = useRef({}); // L, map, base[], markers, vector layers, measure
   const [ready, setReady] = useState(false);
@@ -89,7 +92,7 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
       // Двойной щелчок замыкает рисуемый контур
       map.on("dblclick", () => {
         const { tool, edit } = cb.current;
-        if (tool === "draw" && edit && !edit.closed && edit.ring.length >= 3) cb.current.onEdit?.({ ring: edit.ring, closed: true });
+        if (tool === "draw" && edit && !edit.closed && !edit.line && edit.ring.length >= 3) cb.current.onEdit?.({ ring: edit.ring, closed: true });
       });
       // Панели по бокам открываются и закрываются, страница перестраивается после загрузки
       // данных — карта пересчитывает размер, сохраняя центр (иначе точки уезжают к краю)
@@ -144,7 +147,7 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
     if (edit?.closed) return; // у замкнутого контура правка — через вершины
     const ring = edit?.ring ?? [];
     if (ring.length && near(ring.at(-1), latlng)) return;
-    cb.current.onEdit?.({ ring: [...ring, [latlng.lat, latlng.lng]], closed: false });
+    cb.current.onEdit?.({ ...edit, ring: [...ring, [latlng.lat, latlng.lng]], closed: false });
   }
   function rectClick(latlng) {
     const s = st.current;
@@ -171,7 +174,7 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
     if (tool === "rect" && s.rectStart) s.rubber = s.L.rectangle([s.rectStart, latlng], { ...style, fillOpacity: 0.1 }).addTo(s.map);
     else if (tool === "draw" && edit && !edit.closed && edit.ring.length) {
       const pts = [edit.ring.at(-1), latlng];
-      if (edit.ring.length >= 2) pts.push(edit.ring[0]);
+      if (edit.ring.length >= 2 && !edit.line) pts.push(edit.ring[0]);
       s.rubber = s.L.polyline(pts, style).addTo(s.map);
     }
   }
@@ -296,7 +299,7 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
     const lls = edit.ring.map((p) => L.latLng(p[0], p[1]));
     const shapeStyle = { color: SEL_COLOR, weight: 3, interactive: false };
     const shape = (edit.closed ? L.polygon(lls, { ...shapeStyle, fillOpacity: 0.15 }) : L.polyline(lls, shapeStyle)).addTo(g);
-    const emit = (ring, closed = edit.closed) => cb.current.onEdit?.({ ring, closed });
+    const emit = (ring, closed = edit.closed) => cb.current.onEdit?.({ ...edit, ring, closed });
     const icon = (kind) =>
       L.divIcon({
         className: `gn-vertex gn-vertex-${kind}`,
@@ -306,7 +309,7 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
       });
 
     edit.ring.forEach((p, i) => {
-      const first = i === 0 && !edit.closed && edit.ring.length >= 3;
+      const first = i === 0 && !edit.closed && !edit.line && edit.ring.length >= 3;
       const m = L.marker(p, { icon: icon(first ? "first" : "vertex"), draggable: true, keyboard: false, zIndexOffset: 2000 });
       m.on("drag", (e) => {
         lls[i] = e.target.getLatLng();
@@ -328,9 +331,9 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
       m.addTo(g);
     });
 
-    // Середины сторон замкнутого контура: щелчок или перетаскивание добавляет вершину
-    if (edit.closed) {
-      edit.ring.forEach((p, i) => {
+    // Середины сторон замкнутого контура (у линии — отрезков): щелчок или перетаскивание добавляет вершину
+    if (edit.closed || edit.line) {
+      (edit.line ? edit.ring.slice(0, -1) : edit.ring).forEach((p, i) => {
         const q = edit.ring[(i + 1) % edit.ring.length];
         const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
         const insert = (ll) => {
@@ -353,8 +356,37 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
     }
   }, [ready, edit]);
 
-  // ---------- Точки записей ----------
+  // ---------- Треки маршрутов ----------
   const selRecord = selected?.kind === "record" ? selected.id : null;
+  useEffect(() => {
+    if (!ready || !st.current.map) return;
+    const { L, map } = st.current;
+    st.current.tracks?.remove();
+    st.current.tracks = null;
+    if (!tracks.length) return;
+    const g = L.featureGroup();
+    for (const tr of tracks) {
+      if (!tr.line || tr.line.length < 2) continue;
+      const on = tr.id === selRecord;
+      // Подложка-«ореол» делает линию заметной на спутнике и схеме
+      L.polyline(tr.line, { color: "#fff", weight: on ? 8 : 6, opacity: 0.8, interactive: false }).addTo(g);
+      const l = L.polyline(tr.line, { color: on ? SEL_COLOR : tr.color, weight: on ? 5 : 3.5, dashArray: tr.dashed ? "6 6" : null });
+      if (tr.label) l.bindTooltip(tr.label, { sticky: true, className: "gn-map-tip" });
+      l.on("click", (e) => {
+        L.DomEvent.stopPropagation(e);
+        if (cb.current.tool === "cursor") cb.current.onSelect?.({ kind: "record", id: tr.id });
+        else toolClick(e.latlng);
+      });
+      l.addTo(g);
+      // Конец трека — квадратик, начало видно по точке записи маршрута
+      const end = tr.line.at(-1);
+      L.circleMarker(end, { radius: 4, color: "#fff", weight: 2, fillColor: on ? SEL_COLOR : tr.color, fillOpacity: 1, interactive: false }).addTo(g);
+    }
+    st.current.tracks = g.addTo(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, tracks, selRecord]);
+
+  // ---------- Точки записей ----------
   useEffect(() => {
     if (!ready || !st.current.map) return;
     const { L, markers } = st.current;
@@ -369,7 +401,7 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
         zIndexOffset: on ? 1000 : 0,
         riseOnHover: true,
       });
-      m.bindTooltip(p.id, { direction: "top", offset: [0, -12], className: "gn-map-tip" });
+      m.bindTooltip(p.label ?? p.id, { direction: "top", offset: [0, -12], className: "gn-map-tip" });
       m.on("click", (e) => {
         L.DomEvent.stopPropagation(e);
         if (cb.current.tool === "cursor") cb.current.onSelect?.({ kind: "record", id: p.id });

@@ -15,6 +15,7 @@ import { useRecords } from "@/lib/records-store";
 import { PhotoThumb } from "./Photos";
 import { useProjectLabel } from "./RecordView";
 import { useCoordFormat } from "@/lib/coord-format-store";
+import { isRoute, pointLabel, routeLabel } from "@/lib/routes";
 
 const TAB_FILTERS = {
   all: () => true,
@@ -39,10 +40,21 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("");
   const [type, setType] = useState("");
+  const [routeId, setRouteId] = useState("");
   const [view, setView] = useState("table");
   const [selectedId, setSelectedId] = useState(records[0]?.id);
 
   const projects = useMemo(() => [...new Set(records.map((r) => r.project).filter(Boolean))].sort(), [records]);
+  // Маршруты (для фильтра) и подпись маршрута у записи: «М-7» / «М-7 · Т-2»
+  const routes = useMemo(() => records.filter((r) => isRoute(r) && (!project || r.project === project)), [records, project]);
+  const routeTag = useMemo(() => {
+    const byId = new Map(records.filter(isRoute).map((r) => [r.id, r]));
+    return (r) => {
+      if (isRoute(r)) return r.routeNo || null;
+      const parent = r.routeId && byId.get(r.routeId);
+      return parent ? `${routeLabel(parent)} · ${pointLabel(r.routePoint, tr)}` : null;
+    };
+  }, [records, tr]);
 
   const counts = useMemo(
     () => Object.fromEntries(Object.entries(TAB_FILTERS).map(([k, f]) => [k, records.filter(f).length])),
@@ -53,9 +65,11 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
     if (!TAB_FILTERS[tab](r)) return false;
     if (project && r.project !== project) return false;
     if (type && r.type !== type) return false;
+    // Фильтр по маршруту: сам маршрут и его точки
+    if (routeId && r.id !== routeId && r.routeId !== routeId) return false;
     if (query) {
       const q = query.toLowerCase();
-      const hay = `${r.id} ${rockText(r, t, lang)} ${types[r.type]}`.toLowerCase();
+      const hay = `${r.id} ${rockText(r, t, lang)} ${types[r.type]} ${routeTag(r) ?? ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -124,6 +138,14 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
               onChange={setType}
               options={[{ value: "", label: t.allTypes }, ...Object.entries(types).map(([v, l]) => ({ value: v, label: l }))]}
             />
+            {routes.length > 0 && (
+              <FilterSelect
+                label={tr.route.partOf}
+                value={routeId}
+                onChange={setRouteId}
+                options={[{ value: "", label: tr.route.allRoutes }, ...routes.map((r) => ({ value: r.id, label: `${routeLabel(r)} · ${r.id}` }))]}
+              />
+            )}
             <span className="flex-1" />
             <Segmented
               label={t.viewLabel}
@@ -140,7 +162,7 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
           {visible.length === 0 ? (
             <p className="m-0 border-t border-divider px-3 py-8 text-center text-muted">{t.empty}</p>
           ) : view === "table" ? (
-            <RecordsTable rows={visible} selected={selected} onSelect={setSelectedId} outside={outside} t={t} types={types} lang={lang} tm={tm} />
+            <RecordsTable rows={visible} selected={selected} onSelect={setSelectedId} outside={outside} routeTag={routeTag} t={t} types={types} lang={lang} tm={tm} />
           ) : view === "journal" ? (
             <RecordsJournal rows={visible} selected={selected} onSelect={setSelectedId} t={t} types={types} lang={lang} projectName={projectName} />
           ) : (
@@ -154,7 +176,7 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
   );
 }
 
-function RecordsTable({ rows, selected, onSelect, outside, t, types, lang, tm }) {
+function RecordsTable({ rows, selected, onSelect, outside, routeTag, t, types, lang, tm }) {
   const [cf] = useCoordFormat();
   const nameOf = useMemberName(tm);
   return (
@@ -182,7 +204,10 @@ function RecordsTable({ rows, selected, onSelect, outside, t, types, lang, tm })
                 {r.unsynced && <span className="ml-1.5 text-danger" title={t.tabs.unsynced} aria-label={t.tabs.unsynced}>●</span>}
               </td>
               <td className="whitespace-nowrap">{shortDate(r.date)}</td>
-              <td>{types[r.type]}</td>
+              <td className="whitespace-nowrap">
+                {types[r.type]}
+                {routeTag(r) && <span className="gn-tag ml-1.5">{routeTag(r)}</span>}
+              </td>
               <td className="whitespace-nowrap tabular-nums">
                 {coordsText(r, t, lang, cf)}
                 {outside.has(r.id) && (

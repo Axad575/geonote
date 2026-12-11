@@ -88,7 +88,12 @@
 | `author` | id участника | |
 | `coords` | `{ lat, lon, acc, alt } \| null` | WGS 84; черновик может быть без координат |
 | `datum` | wgs84 / sk42 | |
-| `trackKm` | number | только у маршрута |
+| `trackKm` | number | только у маршрута: длина по треку или введённая вручную |
+| `track` | `[[lat, lon]…] \| null` | только у маршрута: трек в WGS 84 (до 2000 вершин); `coords` маршрута — начало трека |
+| `routeNo`, `endDate`, `crew`, `goal`, `weather` | string | только у маршрута: номер («М-7»), окончание (ISO), исполнители, цель, погода |
+| `routeId` | string \| null | у точки маршрута: id записи маршрута (`lib/routes.js`) |
+| `routePoint` | number \| null | у точки маршрута: номер точки (1 → «Т-1») |
+| `interval` | string \| null | у точки маршрута: описание пути от предыдущей точки |
 | `layers` | number | только у скважины — число слоёв |
 | `place`, `rock` | string | место, порода |
 | `details` | `{ color, grain, texture, minerals, weathering, alteration, fossils }` | |
