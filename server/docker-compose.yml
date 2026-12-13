@@ -1,0 +1,52 @@
+# Тестовый сервер Geo-Note: PostgreSQL + API (и по желанию веб-интерфейс).
+# Запуск: cp .env.example .env && docker compose up -d --build
+# Проверка: curl http://localhost:4000/health
+# С веб-интерфейсом: docker compose --profile web up -d --build → http://<адрес>:3000
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: geonote
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-geonote}
+      POSTGRES_DB: geonote
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geonote"]
+      interval: 5s
+      retries: 10
+    # Небольшой расход памяти для старого ноутбука
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=30"]
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://geonote:${DB_PASSWORD:-geonote}@db:5432/geonote
+      GN_FILES_DIR: /data/files
+      GN_DEVELOPER_EMAILS: ${GN_DEVELOPER_EMAILS:-dev@geonote.uz}
+      LOG_LEVEL: info
+    volumes:
+      - files:/data/files
+    ports:
+      - "4000:4000"
+
+  web:
+    profiles: ["web"]
+    build: ..
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      GN_API_URL: http://api:4000
+      GN_SESSION_SECRET: ${GN_SESSION_SECRET:?задайте GN_SESSION_SECRET в .env}
+      GN_DEVELOPER_EMAILS: ${GN_DEVELOPER_EMAILS:-dev@geonote.uz}
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  files:

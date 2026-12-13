@@ -1,0 +1,24 @@
+{
+  "name": "geonote-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Geo-Note API: аккаунты, пространства, проекты, записи, слои карты, библиотека, файлы",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "db:local": "node scripts/local-db.js",
+    "migrate": "node src/migrate.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "dependencies": {
+    "fastify": "5.12.8",
+    "pg": "8.23.1"
+  },
+  "optionalDependencies": {
+    "embedded-postgres": "17.12.0-beta.19"
+  }
+}
