@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Geo-Note — презентация для UZINFOCOM</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: #1f2328; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 297mm; height: 210mm; padding: 14mm 16mm 12mm; position: relative; page-break-after: always; overflow: hidden; background: #fff; }
+  .page:last-child { page-break-after: auto; }
+  .foot { position: absolute; left: 16mm; right: 16mm; bottom: 7mm; display: flex; justify-content: space-between; font-size: 8.5pt; color: #57606a; border-top: 1px solid #d0d7de; padding-top: 2.5mm; }
+  .brand { display: flex; align-items: center; gap: 3mm; font-weight: 700; font-size: 11pt; }
+  .mark { width: 8mm; height: 8mm; }
+  h1 { font-size: 34pt; line-height: 1.05; margin: 0 0 5mm; letter-spacing: -0.5px; }
+  h2 { font-size: 21pt; margin: 0 0 2mm; letter-spacing: -0.3px; }
+  .kicker { font-size: 9pt; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #166534; margin-bottom: 2.5mm; }
+  .lead { font-size: 12pt; line-height: 1.5; color: #57606a; margin: 0 0 6mm; max-width: 200mm; }
+  p, li { font-size: 10.5pt; line-height: 1.5; }
+  ul { margin: 0; padding-left: 5mm; }
+  li { margin-bottom: 1.6mm; }
+  .shot { border: 1px solid #d0d7de; border-radius: 3mm; overflow: hidden; background: #f6f8fa; box-shadow: 0 2mm 6mm rgba(31,35,40,.08); }
+  .shot img { display: block; width: 100%; }
+  .cap { font-size: 8.5pt; color: #57606a; margin-top: 2mm; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 600; padding: 1mm 2.5mm; border-radius: 10mm; background: #e3f1e6; color: #166534; margin: 0 1.5mm 1.5mm 0; }
+  .card { border: 1px solid #d0d7de; border-radius: 3mm; padding: 5mm; background: #f6f8fa; }
+  .card h3 { margin: 0 0 2mm; font-size: 12pt; }
+  .card p { margin: 0; font-size: 10pt; color: #57606a; }
+  .tight .card { padding: 3.6mm 4.5mm; }
+  .tight .card p { font-size: 9.5pt; }
+  .pts { display:grid; grid-template-columns: repeat(3,1fr); gap:6mm; margin-top:6mm; }
+  .pts div { border-top: 2px solid #166534; padding-top: 2.5mm; font-size: 9.5pt; line-height:1.45; color:#57606a; }
+  .pts b { display:block; color:#1f2328; font-size:10.5pt; margin-bottom:1mm; }
+  .num { font-size: 9pt; font-weight: 700; color: #166534; margin-bottom: 1.5mm; }
+
+  /* обложка */
+  .cover { background: #0d1117; color: #e6edf3; padding: 0; display: grid; grid-template-columns: 118mm 1fr; }
+  .cover .left { padding: 18mm 0 14mm 16mm; display: flex; flex-direction: column; }
+  .cover .lead { color: #8b949e; }
+  .cover .kicker { color: #3fb950; }
+  .cover .right { position: relative; }
+  .cover .right img { position: absolute; top: 18mm; left: 6mm; width: 230mm; border-radius: 3mm; border: 1px solid #30363d; box-shadow: 0 4mm 12mm rgba(0,0,0,.5); }
+  .cover .meta { margin-top: auto; font-size: 9.5pt; color: #8b949e; line-height: 1.6; }
+  .cover .brand { color: #e6edf3; margin-bottom: 26mm; }
+
+  .phones { display: flex; gap: 6mm; align-items: flex-start; }
+  .phone { width: 52mm; border: 1.5mm solid #1f2328; border-radius: 6mm; overflow: hidden; background: #1f2328; }
+  .phone img { display: block; width: 100%; }
+</style>
+</head>
+<body>
+
+<!-- 1. Обложка -->
+<section class="page cover">
+  <div class="left">
+    <div class="brand"><svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34d3c8"/>
+      <stop offset="0.55" stop-color="#1e9650"/>
+      <stop offset="1" stop-color="#15803d"/>
+    </linearGradient>
+  </defs>
+  <rect width="260" height="260" rx="57" fill="url(#g)"/>
+  <g fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 92 L48 95 L55 98 L62 101 L70 102 L78 103 L85 102 L92 101 L100 98 L108 95 L115 92 L122 89 L130 86 L138 83 L145 82 L152 81 L160 82 L168 83 L175 86 L182 89 L190 92 L198 95 L205 98 L212 101 L220 102"/>
+    <path d="M40 138 L48 140 L55 141 L62 141 L70 140 L78 138 L85 135 L92 132 L100 128 L108 125 L115 122 L122 120 L130 119 L138 119 L145 120 L152 122 L160 125 L168 128 L175 132 L182 135 L190 138 L198 140 L205 141 L212 141 L220 140"/>
+    <path d="M40 179 L48 178 L55 177 L62 174 L70 171 L78 168 L85 164 L92 161 L100 159 L108 157 L115 157 L122 158 L130 159 L138 162 L145 165 L152 168 L160 172 L168 175 L175 177 L182 179 L190 179 L198 178 L205 177 L212 174 L220 171"/>
+  </g>
+</svg>
+ Geo-Note</div>
+    <div class="kicker">Предложение о партнёрстве</div>
+    <h1>Цифровой полевой дневник геолога</h1>
+    <p class="lead">Отечественный сервис для полевых геологических работ: записи, замеры, образцы, фото, зарисовки и карта — в одном месте, в вебе и в Telegram.</p>
+    <div class="meta">Для: UZINFOCOM<br>Подготовлено: команда Geo-Note, декабрь 2026</div>
+  </div>
+  <div class="right"><img src="shots/12-home-dark.jpg" alt=""></div>
+</section>
+
+<!-- 2. Задача и решение -->
+<section class="page">
+  <div class="kicker">Зачем Geo-Note</div>
+  <h2>Полевые данные теряются между блокнотом, телефоном и Excel</h2>
+  <p class="lead">Геолог в поле ведёт бумажный дневник, фотографирует на телефон, координаты пишет отдельно, а потом неделями переносит всё в отчёт. Geo-Note собирает это в одну структурированную запись прямо на точке.</p>
+  <div class="grid2" style="grid-template-columns: 1.15fr 1fr; align-items:start">
+    <div>
+      <div class="shot"><img src="shots/03-record.jpg" alt=""></div>
+      <div class="cap">Карточка полевой записи: породы, замеры залегания со стереосеткой, образцы, фото, мини-карта.</div>
+    </div>
+    <div style="display:grid; gap:3mm" class="tight">
+      <div class="card"><div class="num">01</div><h3>Структурированная запись</h3><p>Тип точки, несколько пород с долей, элементы залегания, образцы с номерами, фото и зарисовки — по единой форме.</p></div>
+      <div class="card"><div class="num">02</div><h3>Координаты без ошибок</h3><p>GPS или точка на карте; WGS 84 и СК-42 с пересчётом по ГОСТ Р 51794-2008; показ в градусах, DMS или UTM.</p></div>
+      <div class="card"><div class="num">03</div><h3>Работа командой</h3><p>Организации, проекты, участники и роли; район работ, задачи, файлы и журнал активности проекта.</p></div>
+      <div class="card"><div class="num">04</div><h3>Готовые документы</h3><p>Печать листов записей и отчётов проекта по ISO, выгрузка в CSV, GeoJSON, KML, GPX.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Geo-Note · предложение о партнёрстве</span><span>2</span></div>
+</section>
+
+<!-- 3. Веб-версия -->
+<section class="page">
+  <div class="kicker">Веб-версия</div>
+  <h2>Рабочее место для офиса и камеральных работ</h2>
+  <p class="lead" style="margin-bottom:5mm">Главная с быстрой записью и черновиками, все записи проекта списком, на карте и канбаном.</p>
+  <div class="grid2">
+    <div><div class="shot"><img src="shots/01-home.jpg" alt=""></div><div class="cap">Главная: быстрая запись, незавершённые черновики, мои точки на карте.</div></div>
+    <div><div class="shot"><img src="shots/02-records.jpg" alt=""></div><div class="cap">Записи: поиск, фильтры по проекту и типу, координаты в выбранном формате.</div></div>
+  </div>
+<div class="pts">
+    <div><b>Быстрая запись</b>Текст, GPS и фото за несколько секунд — черновик можно дописать позже.</div>
+    <div><b>Поиск по всему</b>Записи, образцы, проекты, задачи, файлы и точки рядом с координатой.</div>
+    <div><b>Три языка</b>Узбекский, русский и английский; светлая и тёмная тема.</div>
+  </div>
+  <div class="foot"><span>Geo-Note · предложение о партнёрстве</span><span>3</span></div>
+</section>
+
+<!-- 4. Карта и проекты -->
+<section class="page">
+  <div class="kicker">Карта и проекты</div>
+  <h2>Все точки, районы работ и свои слои на одной карте</h2>
+  <p class="lead" style="margin-bottom:5mm">Подложки OSM, спутник, топография, геология; импорт GeoJSON, KML, GPX, CSV; свои карты-подложки по ссылке.</p>
+  <div class="grid2">
+    <div><div class="shot"><img src="shots/04-map.jpg" alt=""></div><div class="cap">Большая карта: слои, точки проекта, контур района работ, таблица атрибутов.</div></div>
+    <div><div class="shot"><img src="shots/05-project.jpg" alt=""></div><div class="cap">Проект: обзор, записи, карта, задачи, файлы, активность, участники.</div></div>
+  </div>
+<div class="pts">
+    <div><b>Район работ</b>Контур рисуется на карте, загружается из файла или вводится координатами; площадь и точки «вне района».</div>
+    <div><b>Свои данные</b>Импорт GeoJSON, KML, GPX, CSV и подключение своих карт-подложек для проекта или лично.</div>
+    <div><b>Команда</b>Организации, приглашения, роли участников, задачи и журнал активности проекта.</div>
+  </div>
+  <div class="foot"><span>Geo-Note · предложение о партнёрстве</span><span>4</span></div>
+</section>
+
+<!-- 5. Telegram и документы -->
+<section class="page">
+  <div class="kicker">Telegram и документы</div>
+  <h2>Запись с точки — прямо из Telegram</h2>
+  <p class="lead" style="margin-bottom:5mm">Мини-приложение в Telegram: быстрая запись с геолокацией, черновики, записи и карта, тема и язык из Telegram. На офисном компьютере всё сразу в общем проекте, а лист записи печатается в оформлении по ISO.</p>
+  <div style="display:grid; grid-template-columns: auto 1fr; gap: 10mm; align-items:start">
+    <div class="phones">
+      <div class="phone"><img src="shots/09-tg-home.jpg" alt=""></div>
+      <div class="phone"><img src="shots/10-tg-new.jpg" alt=""></div>
+      <div class="phone"><img src="shots/11-tg-records.jpg" alt=""></div>
+    </div>
+    <div>
+      <div class="shot" style="height: 112mm"><img src="shots/08-print.jpg" alt="" style="margin-top:-4.4%"></div>
+      <div class="cap">Лист записи для печати: штамп ISO 7200, координаты ISO 6709, схема на подложке.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Geo-Note · предложение о партнёрстве</span><span>5</span></div>
+</section>
+
+<!-- 6. Предложение -->
+<section class="page">
+  <div class="kicker">Предложение</div>
+  <h2>Чем можем быть полезны друг другу</h2>
+  <p class="lead">Geo-Note — проект, разработанный в Узбекистане: интерфейс на узбекском, русском и английском, поддержка местной системы координат СК-42. Хотим развивать его вместе с национальной ИТ-инфраструктурой.</p>
+  <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 6mm">
+    <div class="card"><div class="num">01</div><h3>Размещение в Узбекистане</h3><p>Разместить сервер и данные Geo-Note в дата-центре UZINFOCOM, чтобы геологические данные организаций хранились в стране.</p></div>
+    <div class="card"><div class="num">02</div><h3>Единый вход</h3><p>Обсудить подключение входа через OneID для сотрудников государственных и частных геологических организаций.</p></div>
+    <div class="card"><div class="num">03</div><h3>Пилот и экспертиза</h3><p>Представить сервис, получить рекомендации по требованиям к госсистемам и вместе подобрать организации для пилотного запуска.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:8mm; grid-template-columns: 1.3fr 1fr">
+    <div>
+      <h3 style="margin:0 0 2mm; font-size:12pt">Что уже есть</h3>
+      <ul>
+        <li>Рабочая веб-версия: записи, проекты, карта, библиотека, поиск, экспорт и печать</li>
+        <li>Собственный сервер (Fastify, PostgreSQL) с организациями, ролями и приглашениями</li>
+        <li>Telegram Mini App для быстрых записей в поле</li>
+        <li>Дизайн мобильного и планшетного приложений</li>
+      </ul>
+    </div>
+    <div class="card" style="background:#e3f1e6; border-color:#b7dcc0">
+      <h3>Следующий шаг</h3>
+      <p style="color:#1f2328">Будем рады короткой встрече (30–40 минут), чтобы показать Geo-Note вживую и обсудить формат сотрудничества.</p>
+      <p style="color:#1f2328; margin-top:3mm">[Имя Фамилия] · [телефон] · [email]</p>
+    </div>
+  </div>
+  <div class="foot"><span>Geo-Note · предложение о партнёрстве</span><span>6</span></div>
+</section>
+
+</body>
+</html>
