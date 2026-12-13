@@ -161,6 +161,79 @@ r = await call(A, "DELETE", "/me/avatar");
 r = await call(A, "GET", "/me");
 check("удаление аватара", r.data.user.avatar === null);
 
+// ---------- Синхронизация (/sync) ----------
+const so = `sync-${tag}`;
+const sp = `sp-${tag}`;
+await call(A, "POST", "/workspaces", { id: so, name: "Синхр", invites: [eve.email] });
+await call(E, "POST", `/invitations/${so}/accept`);
+const push = (token, ops, clientId = "test") => call(token, "POST", "/sync/push", { clientId, ops });
+async function pullAll(token, since = 0, extra = "") {
+  const all = [];
+  let cur = since, res;
+  do {
+    res = (await call(token, "GET", `/sync/changes?since=${cur}${extra}`)).data;
+    all.push(...res.changes);
+    cur = res.cursor;
+  } while (res.more);
+  return { changes: all, cursor: cur, workspaces: res.workspaces };
+}
+const find = (ch, entity, id) => ch.find((c) => c.entity === entity && c.id === id);
+
+const ops1 = [
+  { opId: `o1-${tag}`, entity: "project", op: "upsert", id: sp, data: { workspace: so, name: "Офлайн-проект" } },
+  { opId: `o2-${tag}`, entity: "record", op: "upsert", id: "GN-0001", create: true, data: { project: sp, coords: { lat: 41, lon: 69 }, measurements: [] } },
+  { opId: `o3-${tag}`, entity: "layer", op: "upsert", id: `SL-${tag}`, data: { scope: "personal", name: "Личный" } },
+];
+r = await push(A, ops1);
+check("sync: push создаёт проект, запись, слой", r.data.results?.every((x) => x.status === "ok") && r.data.results[1].version === 1, JSON.stringify(r.data));
+r = await push(A, ops1);
+check("sync: повтор opId не дублирует", r.data.results?.[1].id === "GN-0001");
+let e0 = await pullAll(E, 0);
+check(
+  "sync: участник получает проект и запись, но не чужой личный слой",
+  find(e0.changes, "project", sp)?.data?.name === "Офлайн-проект" &&
+    find(e0.changes, "record", "GN-0001")?.data?.workspace === so &&
+    !find(e0.changes, "layer", `SL-${tag}`) &&
+    e0.changes.filter((c) => c.workspace === so && c.entity === "record").length === 1,
+  JSON.stringify(e0.changes.map((c) => [c.entity, c.id, c.op]))
+);
+r = await pullAll(A, 0);
+check("sync: владелец получает свой личный слой", find(r.changes, "layer", `SL-${tag}`)?.data?.name === "Личный");
+
+r = await push(A, [{ opId: `o4-${tag}`, entity: "record", op: "upsert", id: "GN-0001", baseVersion: 1, data: { project: sp, summary: "Алиса", measurements: [] } }]);
+check("sync: правка с верной версией → version 2", r.data.results[0].status === "ok" && r.data.results[0].version === 2, JSON.stringify(r.data));
+r = await push(E, [{ opId: `o5-${tag}`, entity: "record", op: "upsert", id: "GN-0001", baseVersion: 1, data: { project: sp, summary: "Ева", measurements: [] } }]);
+check("sync: устаревшая версия → conflict с копией сервера", r.data.results[0].status === "conflict" && r.data.results[0].current?.summary === "Алиса" && r.data.results[0].current?.version === 2, JSON.stringify(r.data));
+r = await push(E, [{ opId: `o6-${tag}`, entity: "record", op: "upsert", id: "GN-0001", create: true, data: { project: sp, measurements: [] } }]);
+check("sync: занятый номер при создании → GN-0002", r.data.results[0].id === "GN-0002", JSON.stringify(r.data));
+
+let e1 = await pullAll(E, e0.cursor);
+check("sync: изменения после курсора — по одному на объект", find(e1.changes, "record", "GN-0001")?.version === 2 && e1.changes.filter((c) => c.id === "GN-0001").length === 1, JSON.stringify(e1.changes));
+
+await call(A, "PUT", `/records/GN-0001`, { project: sp, summary: "через сайт", measurements: [] });
+r = await push(A, [{ opId: `o7-${tag}`, entity: "record", op: "delete", id: "GN-0002", data: { project: sp } }]);
+check("sync: удаление", r.data.results[0].status === "ok" && r.data.results[0].deleted);
+let e2 = await pullAll(E, e1.cursor);
+check("sync: правка через старый PUT тоже в журнале", find(e2.changes, "record", "GN-0001")?.data?.summary === "через сайт" && find(e2.changes, "record", "GN-0001")?.version === 3);
+check("sync: удаление приходит участнику", find(e2.changes, "record", "GN-0002")?.op === "delete");
+
+await call(A, "PUT", `/layers/PL-${tag}`, { project: sp, name: "Общий" });
+let e3 = await pullAll(E, e2.cursor);
+check("sync: проектный слой виден участнику", find(e3.changes, "layer", `PL-${tag}`)?.op === "upsert");
+await call(A, "PUT", `/layers/PL-${tag}`, { scope: "personal", name: "Стал личным" });
+let e4 = await pullAll(E, e3.cursor);
+check("sync: слой стал личным → у участника удаление", find(e4.changes, "layer", `PL-${tag}`)?.op === "delete", JSON.stringify(e4.changes));
+
+r = await pullAll(E, 0, `&limit=1`);
+const whole = await pullAll(E, 0);
+check("sync: постранично (limit=1) — то же, что целиком", r.changes.length === whole.changes.length && r.cursor === whole.cursor);
+r = await push(E, [{ opId: `o8-${tag}`, entity: "project", op: "upsert", id: `x-${tag}`, data: { workspace: org, name: "чужое" } }]);
+check("sync: нет прав → error", r.data.results[0].status === "error", JSON.stringify(r.data));
+
+await call(A, "DELETE", `/workspaces/${so}/members/${encodeURIComponent(eve.email)}`);
+r = await pullAll(E, e4.cursor);
+check("sync: исключённый участник не видит пространство", !r.workspaces.some((w) => w.id === so) && !r.changes.some((c) => c.workspace === so));
+
 r = await call(A, "DELETE", `/projects/${project}`);
 r = await call(A, "GET", `/bootstrap`);
 check("удаление проекта убирает его записи", !r.data.records.some((x) => x.project === project));

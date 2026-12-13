@@ -7,6 +7,7 @@ import adminRoutes from "./routes/admin.js";
 import authRoutes from "./routes/auth.js";
 import dataRoutes from "./routes/data.js";
 import fileRoutes from "./routes/files.js";
+import syncRoutes from "./routes/sync.js";
 import workspaceRoutes from "./routes/workspaces.js";
 
 export function buildApp(opts = {}) {
@@ -47,6 +48,7 @@ export function buildApp(opts = {}) {
       await v1.register(workspaceRoutes);
       await v1.register(dataRoutes);
       await v1.register(fileRoutes);
+      await v1.register(syncRoutes);
       await v1.register(adminRoutes);
     },
     { prefix: "/v1" }

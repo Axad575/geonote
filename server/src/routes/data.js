@@ -1,6 +1,7 @@
-import { cleanId, fail, projectWorkspace, requireWrite, roleIn } from "../access.js";
+import { cleanId, fail } from "../access.js";
 import { publicUser } from "../auth.js";
-import { many, one, q } from "../db.js";
+import { many, one, q, tx } from "../db.js";
+import { deleteLayer, deleteProject, deleteRecord, saveLayer, saveProject, saveRecord } from "../entities.js";
 import { invitationsOf, workspacesOf } from "./workspaces.js";
 
 // Данные проектов, записей, слоёв и библиотеки хранятся объектом, как их держит фронтенд
@@ -11,12 +12,6 @@ const strip = (obj, keys) => {
   return out;
 };
 
-function coordsOf(r) {
-  const lat = Number(r?.coords?.lat);
-  const lon = Number(r?.coords?.lon);
-  return Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : [null, null];
-}
-
 // «Изменён 2 часа назад» для фронтенда: { value, unit } для Intl.RelativeTimeFormat
 function relative(date) {
   const sec = (new Date(date).getTime() - Date.now()) / 1000;
@@ -26,8 +21,6 @@ function relative(date) {
   const size = Object.fromEntries(steps)[unit];
   return { value: Math.round(sec / size), unit };
 }
-
-const recordNumber = (id) => Number(/GN-(\d+)/.exec(id)?.[1] ?? 0);
 
 export default async function dataRoutes(app) {
   // Всё, что нужно фронтенду при запуске, одним запросом
@@ -64,122 +57,30 @@ export default async function dataRoutes(app) {
     };
   });
 
-  // ---------- Проекты ----------
+  // ---------- Проекты, записи, слои карты ----------
+  // Логика — в entities.js (общая с /sync/push). Здесь — без проверки версии.
 
-  app.put("/projects/:id", async (req) => {
-    const id = cleanId(req.params.id);
-    const existing = await one(`SELECT workspace_id FROM projects WHERE id = $1`, [id]);
-    // Проект не переносится между пространствами — пространство берём из базы
-    const wsId = existing?.workspace_id ?? cleanId(req.body?.workspace);
-    await requireWrite(req.user.id, wsId);
-    const data = strip(req.body, ["id", "workspace", "updatedLabel"]);
-    if (existing) {
-      await q(`UPDATE projects SET data = $2, updated_at = now(), version = version + 1 WHERE id = $1`, [id, data]);
-    } else {
-      await q(`INSERT INTO projects (id, workspace_id, data, created_by) VALUES ($1, $2, $3, $4)`, [id, wsId, data, req.user.id]);
-    }
-    return { id };
-  });
+  app.put("/projects/:id", async (req) => tx((c) => saveProject(c, req.user, req.params.id, req.body)));
 
   app.delete("/projects/:id", async (req) => {
-    const id = cleanId(req.params.id);
-    const p = await one(`SELECT workspace_id FROM projects WHERE id = $1`, [id]);
-    if (!p) return { ok: true };
-    await requireWrite(req.user.id, p.workspace_id);
-    await q(`DELETE FROM projects WHERE id = $1`, [id]); // записи и слои проекта — каскадом
+    await tx((c) => deleteProject(c, req.user, req.params.id));
     return { ok: true };
   });
 
-  // ---------- Записи ----------
-  // ?create=1 — новая запись. Если номер в пространстве уже занят (другой участник успел
-  // раньше), сервер выдаёт следующий свободный и возвращает его в id.
-
-  app.put("/records/:id", async (req) => {
-    let id = cleanId(req.params.id);
-    const create = req.query.create === "1";
-    const projectId = cleanId(req.body?.project);
-    const wsId = await projectWorkspace(projectId);
-    await requireWrite(req.user.id, wsId);
-    const data = strip(req.body, ["id", "project"]);
-    const [lat, lon] = coordsOf(data);
-    const exists = await one(`SELECT 1 FROM records WHERE workspace_id = $1 AND id = $2`, [wsId, id]);
-
-    if (exists && !create) {
-      await q(
-        `UPDATE records SET project_id = $3, lat = $4, lon = $5, data = $6, updated_at = now(), version = version + 1
-         WHERE workspace_id = $1 AND id = $2`,
-        [wsId, id, projectId, lat, lon, data]
-      );
-      return { id };
-    }
-    if (exists) {
-      const ids = await many(`SELECT id FROM records WHERE workspace_id = $1`, [wsId]);
-      const max = ids.reduce((m, r) => Math.max(m, recordNumber(r.id)), 0);
-      id = `GN-${String(max + 1).padStart(4, "0")}`;
-    }
-    await q(
-      `INSERT INTO records (workspace_id, id, project_id, lat, lon, data, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [wsId, id, projectId, lat, lon, data, req.user.id]
-    );
-    return { id };
-  });
+  // ?create=1 — новая запись; если номер занят, сервер выдаёт следующий и возвращает его в id
+  app.put("/records/:id", async (req) =>
+    tx((c) => saveRecord(c, req.user, req.params.id, req.body, { create: req.query.create === "1" }))
+  );
 
   app.delete("/records/:id", async (req) => {
-    const id = cleanId(req.params.id);
-    const wsId = await projectWorkspace(cleanId(req.query.project));
-    await requireWrite(req.user.id, wsId);
-    await q(`DELETE FROM records WHERE workspace_id = $1 AND id = $2`, [wsId, id]);
+    await tx((c) => deleteRecord(c, req.user, req.params.id, req.query.project));
     return { ok: true };
   });
 
-  // ---------- Слои карты ----------
-
-  async function checkLayer(user, existing, body) {
-    if (existing) {
-      if (existing.scope === "personal") {
-        if (existing.owner_id !== user.id) fail(404, "layer_not_found");
-      } else await requireWrite(user.id, existing.workspace_id);
-    }
-    if (body.scope === "personal") return { scope: "personal", wsId: null, projectId: null };
-    const projectId = cleanId(body.project);
-    const wsId = await projectWorkspace(projectId);
-    await requireWrite(user.id, wsId);
-    return { scope: "project", wsId, projectId };
-  }
-
-  app.put("/layers/:id", async (req) => {
-    const id = cleanId(req.params.id);
-    const existing = await one(`SELECT * FROM map_layers WHERE id = $1`, [id]);
-    const { scope, wsId, projectId } = await checkLayer(req.user, existing, req.body ?? {});
-    const data = strip(req.body, ["id", "project", "scope", "author"]);
-    if (existing) {
-      await q(`UPDATE map_layers SET scope = $2, workspace_id = $3, project_id = $4, data = $5, updated_at = now() WHERE id = $1`, [
-        id,
-        scope,
-        wsId,
-        projectId,
-        data,
-      ]);
-    } else {
-      await q(`INSERT INTO map_layers (id, scope, workspace_id, project_id, owner_id, data) VALUES ($1, $2, $3, $4, $5, $6)`, [
-        id,
-        scope,
-        wsId,
-        projectId,
-        req.user.id,
-        data,
-      ]);
-    }
-    return { id };
-  });
+  app.put("/layers/:id", async (req) => tx((c) => saveLayer(c, req.user, req.params.id, req.body ?? {})));
 
   app.delete("/layers/:id", async (req) => {
-    const id = cleanId(req.params.id);
-    const l = await one(`SELECT * FROM map_layers WHERE id = $1`, [id]);
-    if (!l) return { ok: true };
-    if (l.scope === "personal" ? l.owner_id !== req.user.id : !(await roleIn(req.user.id, l.workspace_id))) fail(404, "layer_not_found");
-    if (l.scope !== "personal") await requireWrite(req.user.id, l.workspace_id);
-    await q(`DELETE FROM map_layers WHERE id = $1`, [id]);
+    await tx((c) => deleteLayer(c, req.user, req.params.id));
     return { ok: true };
   });
 
