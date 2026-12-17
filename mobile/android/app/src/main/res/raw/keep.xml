@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок уведомления берётся по имени из Dart — не дать сборке выкинуть его как неиспользуемый -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_stat_geonote" />
