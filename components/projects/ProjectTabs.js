@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DocCover } from "@/components/library/DocCover";
 import { MiniMap, miniLabels } from "@/components/map/MiniMap";
 import { AREA_COLOR } from "@/lib/area";
@@ -17,6 +17,7 @@ import { DEMO_TODAY, dm, dmy, progressOf } from "@/lib/projects";
 import { ME, nowIso } from "@/lib/records";
 import { useCoordFormat } from "@/lib/coord-format-store";
 import { coordText } from "@/lib/geo";
+import { PROFILE_COLOR, picketText, profileLayers, profileProgress } from "@/lib/profiles";
 
 // Вкладки страницы проекта: Задачи, Карта, Файлы, Активность.
 // Изменения (задачи, файлы) передаются наверх через onChange → хранилище проектов.
@@ -203,19 +204,31 @@ export function TasksTab({ p, lang, t, tm, onChange }) {
 
 // ---------- Карта ----------
 
-export function MapTab({ records, projectId, area, lang, t, types, tmap }) {
+export function MapTab({ records, projectId, area, profiles, lang, t, types, tmap }) {
   const [cf] = useCoordFormat();
   const [selected, setSelected] = useState(null);
   // Слои, импортированные на большой карте в этот проект
   const { layers } = useMapLayers();
   const own = layers.filter((l) => l.project === projectId);
   const pts = records.filter((r) => r.coords);
+  // Профили опробования: отобранные пикеты — зелёные, следующий свободный — для новой пробы
+  // (мемоизирует React Compiler)
+  const progress = profiles?.lines?.length ? profileProgress(profiles, records) : null;
+  const profLines = profileLayers(profiles, tmap.profileLabels, "", progress?.done);
+  let nextPk = null;
+  for (const p of profiles?.lines ?? []) {
+    const k = (p.points ?? []).findIndex((_, i) => !progress?.done.has(`${p.no}:${i}`));
+    if (k >= 0) {
+      nextPk = { no: p.no, k };
+      break;
+    }
+  }
   if (!pts.length && !area) return <Empty>{t.mapEmpty}</Empty>;
 
   return (
     <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
       <section className="min-w-0 flex-1">
-        <MiniMap records={pts} project={projectId} area={area} layers={own} highlight={selected} onSelect={setSelected} height={460} labels={miniLabels(tmap, fill(t.mapPoints, { n: pts.length }))} />
+        <MiniMap records={pts} project={projectId} area={area} layers={own} profiles={profLines} highlight={selected} onSelect={setSelected} height={460} labels={miniLabels(tmap, fill(t.mapPoints, { n: pts.length }))} />
       </section>
 
       <Panel
@@ -244,6 +257,22 @@ export function MapTab({ records, projectId, area, lang, t, types, tmap }) {
           ))}
         </ul>
         {!pts.length && <p className="m-0 text-muted">{t.mapEmpty}</p>}
+        {progress && progress.total > 0 && (
+          <div className="flex flex-col gap-1.5 border-t border-divider pt-2">
+            <span className="flex items-center gap-2 text-[12px]">
+              <span className="inline-block w-5 flex-none border-t-2" style={{ borderColor: PROFILE_COLOR }} aria-hidden="true" />
+              <b>{fill(tmap.profileLabels.progress, { n: progress.count, total: progress.total })}</b>
+            </span>
+            <span className="h-1.5 overflow-hidden rounded-full bg-border" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.count}>
+              <span className="block h-full bg-[#1e9650]" style={{ width: `${(progress.count / progress.total) * 100}%` }} />
+            </span>
+            {nextPk && (
+              <Link href={`/${lang}/records/new?project=${projectId}&type=sample&profile=${nextPk.no}&picket=${nextPk.k}`} className="gn-btn gn-btn-sm self-start hover:no-underline">
+                + {fill(tmap.profileLabels.next, { p: picketText(profiles, nextPk.no, nextPk.k, tmap.profileLabels) })}
+              </Link>
+            )}
+          </div>
+        )}
         {area && (
           <p className="m-0 flex items-center gap-2 border-t border-divider pt-2 text-[12px] text-muted">
             <span className="inline-block w-5 flex-none border-t-2 border-dashed" style={{ borderColor: AREA_COLOR }} aria-hidden="true" />

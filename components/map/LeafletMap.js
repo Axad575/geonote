@@ -3,8 +3,10 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import { AREA_COLOR } from "@/lib/area";
+import { PROFILE_COLOR } from "@/lib/profiles";
 import { BASEMAPS } from "@/lib/basemap-store";
 import { distanceM } from "@/lib/geo";
+import { getFile } from "@/lib/file-store";
 
 export { BASEMAPS };
 
@@ -23,11 +25,15 @@ export { BASEMAPS };
 //   «rect» — два щелчка по противоположным углам. У замкнутого контура вершины
 //   перетаскиваются, щелчок по середине стороны добавляет вершину, правый щелчок — удаляет.
 //   edit.line — открытая линия (трек маршрута): не замыкается, середины — между соседними вершинами.
+// profiles: [{ id, line, points, label, pointLabel(i) }] — профили опробования (lib/profiles.js
+//   profileLayers): линия и точки отбора, щелчки проходят на карту.
 // tracks: [{ id, line: [[lat, lon]…], color, label }] — треки маршрутов; щелчок выбирает
 //   запись маршрута ({ kind: "record", id }).
 
 
 const SEL_COLOR = "#f5b301";
+// Прозрачная картинка 1×1, пока растр читается из хранилища
+const EMPTY_IMG = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const NONE = [];
 
 // Значок точки: кружок цвета слоя; у замеров — знак залегания (простирание + бергштрих)
@@ -43,7 +49,7 @@ function pinHtml(p, on) {
 
 // embed — карта внутри страницы: колесо мыши не масштабирует (чтобы не мешать прокрутке),
 //   пока по карте не щёлкнули
-export function LeafletMap({ basemap = "scheme", customBase = null, points, layers = NONE, areas = NONE, tracks = NONE, edit = null, selected = null, tool = "cursor", pick = null, fitKey = "", fitPoints = NONE, embed = false, onSelect, onPick, onEdit, onMove, onView, onMeasure, onLocateError, apiRef, labels }) {
+export function LeafletMap({ basemap = "scheme", customBase = null, points, layers = NONE, areas = NONE, tracks = NONE, profiles = NONE, edit = null, selected = null, tool = "cursor", pick = null, live = null, follow = false, fitKey = "", fitPoints = NONE, embed = false, onSelect, onPick, onEdit, onMove, onView, onMeasure, onLocateError, apiRef, labels }) {
   const el = useRef(null);
   const st = useRef({}); // L, map, base[], markers, vector layers, measure
   const [ready, setReady] = useState(false);
@@ -71,6 +77,9 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
       s.measure = { pts: [], group: L.layerGroup().addTo(map) };
       // Районы работ — под импортированными слоями (overlayPane = 400)
       map.createPane("gnArea").style.zIndex = 350;
+      // Растры GeoTIFF — над подложкой, под районами и векторами
+      map.createPane("gnRaster").style.zIndex = 300;
+      s.rasterUrls = new Map(); // id файла → Promise<blob: ссылка | null> (живёт, пока открыта карта)
 
       const view = () => {
         const c = map.getCenter();
@@ -104,6 +113,7 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
     return () => {
       cancelled = true;
       st.current.resize?.disconnect();
+      st.current.rasterUrls?.forEach((p) => p.then((url) => url && URL.revokeObjectURL(url)));
       st.current.map?.remove();
       st.current = {};
       // При горячей перезагрузке состояние ready сохраняется, а карта создаётся заново —
@@ -356,6 +366,32 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
     }
   }, [ready, edit]);
 
+  // ---------- Профили опробования ----------
+  useEffect(() => {
+    if (!ready || !st.current.map) return;
+    const { L, map } = st.current;
+    st.current.profiles?.remove();
+    st.current.profiles = null;
+    if (!profiles.length) return;
+    const g = L.featureGroup();
+    // Точек бывает тысячи — рисуем на canvas
+    const canvas = L.canvas({ padding: 0.5, pane: "gnArea" });
+    for (const p of profiles) {
+      if (!p.line || p.line.length < 2) continue;
+      const l = L.polyline(p.line, { pane: "gnArea", color: PROFILE_COLOR, weight: 2, opacity: 0.9 });
+      if (p.label) l.bindTooltip(p.label, { sticky: true, className: "gn-map-tip" });
+      l.addTo(g);
+      p.points?.forEach((pt, i) => {
+        // Отобранный пикет — зелёный и крупнее
+        const ok = p.done?.[i];
+        const m = L.circleMarker(pt, { renderer: canvas, pane: "gnArea", radius: ok ? 4 : 3, color: "#fff", weight: 1, fillColor: ok ? "#1e9650" : PROFILE_COLOR, fillOpacity: 1 });
+        if (p.pointLabel) m.bindTooltip(p.pointLabel(i), { className: "gn-map-tip" });
+        m.addTo(g);
+      });
+    }
+    st.current.profiles = g.addTo(map);
+  }, [ready, profiles]);
+
   // ---------- Треки маршрутов ----------
   const selRecord = selected?.kind === "record" ? selected.id : null;
   useEffect(() => {
@@ -385,6 +421,30 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
     st.current.tracks = g.addTo(map);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, tracks, selRecord]);
+
+  // ---------- Live: текущее положение идущего маршрута ----------
+  // live = { lat, lon, acc, state: "live" | "paused" | "stale", label }; follow — держать в центре
+  useEffect(() => {
+    if (!ready || !st.current.map) return;
+    const { L, map } = st.current;
+    st.current.live?.remove();
+    st.current.live = null;
+    if (!live) return;
+    const ll = [live.lat, live.lon];
+    const parts = [];
+    if (live.acc) parts.push(L.circle(ll, { radius: live.acc, color: "#cf222e", weight: 1, fillOpacity: 0.08, interactive: false }));
+    const m = L.marker(ll, {
+      icon: L.divIcon({ className: "", html: `<span class="gn-live-dot${live.state === "live" ? "" : " is-idle"}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+      keyboard: false,
+      zIndexOffset: 1000,
+    });
+    if (live.label) m.bindTooltip(live.label, { direction: "top", offset: [0, -10], className: "gn-map-tip" });
+    parts.push(m);
+    st.current.live = L.layerGroup(parts).addTo(map);
+    if (follow) map.panTo(ll, { animate: true, duration: 0.5 });
+    // live — новый объект при каждом рендере; перерисовка — только когда меняются его поля
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, live?.lat, live?.lon, live?.acc, live?.state, live?.label, follow]);
 
   // ---------- Точки записей ----------
   useEffect(() => {
@@ -439,6 +499,26 @@ export function LeafletMap({ basemap = "scheme", customBase = null, points, laye
       // Свои карты XYZ — это подложки, рисуются в эффекте «Подложка»
       if (layer.format === "xyz") return;
       const op = layer.opacity / 100;
+      // GeoTIFF: картинка уже в Web Mercator, ложится по границам; файл читаем из хранилища
+      if (layer.format === "tif") {
+        if (!layer.bounds || !layer.image) return;
+        const urls = st.current.rasterUrls;
+        if (!urls.has(layer.image)) {
+          urls.set(
+            layer.image,
+            getFile(layer.image)
+              .then((blob) => (blob ? URL.createObjectURL(blob) : null))
+              .catch(() => null)
+          );
+        }
+        const o = L.imageOverlay(EMPTY_IMG, layer.bounds, { opacity: op, pane: "gnRaster", interactive: false, className: "gn-raster" }).addTo(map);
+        urls.get(layer.image).then((url) => {
+          if (url) o.setUrl(url);
+          else urls.delete(layer.image); // нет файла — попробуем при следующей отрисовке
+        });
+        vectors.set(layer.id, o);
+        return;
+      }
       // Копия с номером объекта — исходные данные хранилища не трогаем
       const data = { type: "FeatureCollection", features: layer.data.features.map((f, i) => ({ ...f, __i: i })).filter((f) => f.geometry) };
       const g = L.geoJSON(data, {

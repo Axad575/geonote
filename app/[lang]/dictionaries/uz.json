@@ -11,7 +11,7 @@
       "switch": "Mavzuni almashtirish"
     },
     "about": "Loyiha haqida",
-    "downloadWindows": "Windows uchun yuklab olish"
+    "downloadApp": "Mobil ilova"
   },
   "login": {
     "pageTitle": "Kirish",
@@ -92,7 +92,7 @@
     "map": "Xarita",
     "library": "Kutubxona",
     "tickets": "Tiketlar",
-    "download": "Windows uchun yuklab olish",
+    "download": "Mobil ilova",
     "settings": "Sozlamalar",
     "menu": "Menyu",
     "profile": "Profil"
@@ -177,7 +177,72 @@
     "appStoreCaption": "Yuklab olish",
     "googlePlayCaption": "Yuklab olish",
     "soon": "Tez kunda",
-    "desktopHint": "Ilova chiqquncha bu manzilni kompyuterda oching."
+    "desktopHint": "Ilova chiqquncha bu manzilni kompyuterda oching.",
+    "androidApk": "Android uchun yuklab olish (APK)"
+  },
+  "download": {
+    "pageTitle": "Android uchun Geo-Note’ni yuklab olish",
+    "description": "Android uchun Geo-Note: dala yozuvlari, xarita va telefon kompasi orqali oʻlchovlar. APK fayldan oʻrnatish.",
+    "nav": {
+      "label": "Sahifa boʻlimlari",
+      "install": "Oʻrnatish",
+      "req": "Talablar",
+      "other": "Boshqa versiyalar"
+    },
+    "badge": "Android · APK fayldan oʻrnatish",
+    "title": "Android uchun Geo-Note",
+    "lead": "Dala yozuvlari, xarita va telefon kompasi orqali oʻlchovlar. Internetsiz ishlaydi, tarmoq paydo boʻlganda yozuvlar bulutga yuboriladi.",
+    "downloadApk": "APK yuklab olish",
+    "howTo": "Qanday oʻrnatiladi",
+    "soon": "Tez kunda",
+    "meta": "Versiya {version} · {size} MB · Android {min}+",
+    "notReady": "Ilova tayyorlanmoqda. Fayl havolasi shu sahifada paydo boʻladi.",
+    "installTitle": "Uch qadamda oʻrnatish",
+    "installText": "Ilova doʻkonda yoʻq, shuning uchun telefon fayldan oʻrnatishga ruxsat soʻraydi.",
+    "steps": [
+      {
+        "title": "Faylni yuklab oling",
+        "text": "«APK yuklab olish» tugmasini bosing va yuklanishini kuting. Fayl «Yuklanmalar» papkasida paydo boʻladi."
+      },
+      {
+        "title": "Oʻrnatishga ruxsat bering",
+        "text": "Faylni oching. Telefon soʻrasa, sozlamalarda shu manbadan oʻrnatishga ruxsat bering."
+      },
+      {
+        "title": "Kiring va ishlang",
+        "text": "Geo-Note’ni oching, akkauntga yoki Telegram orqali kiring. Keyin tarmoq faqat sinxronlash uchun kerak."
+      }
+    ],
+    "reqTitle": "Talablar",
+    "req": {
+      "android": "Android versiyasi",
+      "androidValue": "{min} va yangiroq",
+      "space": "Telefondagi joy",
+      "spaceValue": "{size} MB",
+      "permissions": "Ruxsatlar",
+      "permissionsValue": "geolokatsiya, kamera, sensorlar",
+      "internet": "Internet",
+      "internetValue": "faqat kirish va sinxronlash uchun",
+      "unknown": "aniqlanmoqda"
+    },
+    "otherTitle": "Boshqa versiyalar",
+    "otherText": "Yozuvlar barcha qurilmalar oʻrtasida sinxronlanadi.",
+    "web": {
+      "title": "Veb",
+      "text": "Kompyuter brauzerida toʻliq versiya.",
+      "action": "Veb-versiyani ochish"
+    },
+    "telegram": {
+      "title": "Telegram Mini App",
+      "text": "Bot bilan chatning oʻzida nuqtani tez yozib olish.",
+      "action": "Telegram’da ochish"
+    },
+    "windows": {
+      "title": "Windows",
+      "text": "Oflayn bazali kompyuter ilovasi.",
+      "action": ".exe yuklab olish"
+    },
+    "home": "Bosh sahifaga"
   },
   "records": {
     "title": "Yozuvlar",
@@ -855,7 +920,7 @@
       "undoVertex": "Uchni bekor qilish",
       "close": "Konturni yopish",
       "cancel": "Bekor qilish",
-      "formats": "GeoJSON, KML, GPX yoki CSV",
+      "formats": "GeoJSON, KML/KMZ, GPX, CSV, Excel, Shapefile yoki DXF",
       "fromPoints": "Loyiha nuqtalari bo‘yicha · {n}",
       "fromPointsTitle": "Loyihaning barcha nuqtalari atrofida {m} m chekinish bilan kontur",
       "drawHint": "Uchlarni qo‘yish uchun xaritani bosing. Ikki marta bosish yoki birinchi (sariq) uchni bosish konturni yopadi.",
@@ -927,7 +992,35 @@
     "delete": "Loyihani oʻchirish",
     "deleteText": "Loyiha qayta tiklab boʻlmaydigan tarzda oʻchiriladi.",
     "confirmDelete": "«{name}» loyihasini oʻchirasizmi? Buni bekor qilib boʻlmaydi.",
-    "confirm": "Ha, oʻchirish"
+    "confirm": "Ha, oʻchirish",
+    "layers": {
+      "title": "Xarita qatlamlari",
+      "text": "Geologik xaritalar, GeoTIFF suratlar, GeoJSON, KML, GPX yoki CSV dan nuqta va chiziqlar — ular loyiha xaritasida koʻrinadi.",
+      "import": "Xaritaga import",
+      "savedOnCreate": "Qatlamlar loyiha bilan birga saqlanadi.",
+      "savedOnSave": "Qatlamlar saqlanganda loyihaga qoʻshiladi."
+    },
+    "profiles": {
+      "title": "Namuna olish profillari",
+      "enable": "Hududni profillarga boʻlish",
+      "text": "Ish hududi orqali oʻtadigan parallel chiziqlar, ular boʻylab geologlar namuna oladi. Namuna nuqtalari har bir profil boʻylab belgilangan qadam bilan qoʻyiladi.",
+      "azimuth": "Profillar azimuti, °",
+      "spacing": "Profillar orasi, m",
+      "step": "Profil boʻylab namuna qadami, m",
+      "hint": "Azimut shimoldan soat yoʻnalishi boʻyicha; profillar odatda jinslar yoʻnalishiga koʻndalang qoʻyiladi. Qadam 0 — faqat chiziqlar, nuqtasiz.",
+      "summary": "Profillar: {n}",
+      "length": "umumiy uzunlik {km} km",
+      "points": "namuna nuqtalari: {n}",
+      "errNoArea": "Avval ish hududini belgilang — profillar uning ichida quriladi.",
+      "errors": {
+        "azimuth": "Azimut — 0 dan 359 gacha son.",
+        "spacing": "Profillar orasi kamida 1 m.",
+        "step": "Namuna qadami — 0 dan katta son.",
+        "tooMany": "Profillar juda koʻp (1000 dan ortiq) — oraliqni kattalashtiring.",
+        "tooManyPoints": "Namuna nuqtalari juda koʻp (20 000 dan ortiq) — qadamni kattalashtiring.",
+        "none": "Profillar hududga tushmaydi — oraliqni kichraytiring."
+      }
+    }
   },
   "record": {
     "edit": "Tahrirlash",
@@ -1251,7 +1344,36 @@
       "trackOptionalHint": "Uzunlik nuqtalar boʻyicha hisoblanadi. Aniq GPS treki boʻlsa — uni yuklang yoki chizing, shunda uzunlik trek boʻyicha hisoblanadi.",
       "lengthByTrackNote": "Marshrut uzunligi trek boʻyicha hisoblanadi.",
       "errPointCoords": "{p} nuqta: koordinatalarni kiriting.",
-      "errRouteLength": "Koordinatali kamida ikkita nuqta, trek yoki marshrut uzunligini kiriting."
+      "errRouteLength": "Koordinatali kamida ikkita nuqta, trek yoki marshrut uzunligini kiriting.",
+      "live": {
+        "title": "Marshrut hozir davom etmoqda",
+        "states": {
+          "live": "Yozilmoqda",
+          "paused": "Pauza",
+          "stale": "Aloqa yoʻq"
+        },
+        "updated": "Yangilandi",
+        "elapsed": "Yoʻlda",
+        "distance": "Bosib oʻtildi",
+        "speed": "Tezlik",
+        "avgSpeed": "Oʻrtacha tezlik",
+        "position": "Joylashuv",
+        "accuracy": "Aniqlik",
+        "lastPoint": "Oxirgi nuqta",
+        "kmUnit": "km",
+        "mUnit": "m",
+        "speedUnit": "km/soat",
+        "follow": "Xaritada joylashuvni kuzatish",
+        "refresh": "Yangilash",
+        "checked": "Maʼlumotlar tekshirildi: {ago}",
+        "auto": "Maʼlumotlar avtomatik yangilanadi",
+        "syncError": "Server bilan aloqa yoʻq — bir necha soniyadan keyin qayta urinamiz.",
+        "demoHint": "Demo rejim: oʻzgarishlar shu brauzerning boshqa varaqlaridan keladi.",
+        "staleHint": "Telefon {ago} trek yubormadi. Ehtimol, tarmoq yoʻq — aloqa tiklanganda maʼlumotlar keladi.",
+        "agoSec": "{n} s oldin",
+        "agoMin": "{n} daq oldin",
+        "agoHour": "{h} soat {m} daq oldin"
+      }
     },
     "attitude": {
       "instrument": "Asbob",
@@ -1657,13 +1779,21 @@
     "noCoords": "koordinatasiz: {n}",
     "noData": "maʼlumot yoʻq",
     "imported": "Import qilingan qatlamlar",
-    "noImported": "Hozircha yoʻq. GeoJSON, KML, GPX yoki CSV fayl qoʻshing.",
+    "noImported": "Hozircha yoʻq. Xarita faylini qoʻshing — GeoJSON, KML, Shapefile, DXF, GeoTIFF, skan va boshqalar.",
     "formats": {
       "geojson": "GeoJSON",
       "kml": "KML",
       "gpx": "GPX",
       "csv": "CSV",
-      "xyz": "XYZ"
+      "xyz": "XYZ",
+      "tif": "GeoTIFF",
+      "kmz": "KMZ",
+      "xlsx": "Excel",
+      "shp": "Shapefile",
+      "dxf": "DXF",
+      "img": "Skan",
+      "pdf": "PDF",
+      "mbtiles": "MBTiles"
     },
     "opacity": "Shaffoflik",
     "opacityOf": "«{name}» qatlami shaffofligi",
@@ -1731,7 +1861,44 @@
       "useAsBasemap": "Taglik sifatida ishlatish",
       "isBasemap": "Taglik sifatida tanlangan",
       "personalTag": "Shaxsiy",
-      "visibleMe": "faqat siz koʻrasiz, barcha loyihalarda"
+      "visibleMe": "faqat siz koʻrasiz, barcha loyihalarda",
+      "values": "Qiymatlar",
+      "rasterHint": "Rastr yuklanganda Web Mercator proyeksiyasiga oʻtkazildi. Shaffoflikni slayder bilan oʻzgartiring; boʻsh joylarda taglik koʻrinadi.",
+      "exportTitle": "Qatlamni yuklab olish",
+      "exportFormat": "Fayl formati",
+      "exportCrs": "Koordinata tizimi",
+      "exportDo": "Yuklab olish",
+      "exportFailed": "Faylni saqlab boʻlmadi.",
+      "exportFormats": {
+        "geojson": "GeoJSON",
+        "kml": "KML",
+        "kmz": "KMZ",
+        "gpx": "GPX",
+        "csv": "CSV",
+        "xlsx": "Excel (.xlsx)",
+        "shp": "Shapefile (.zip)",
+        "dxf": "DXF",
+        "tif": "GeoTIFF",
+        "png": "PNG + world-fayl"
+      },
+      "exportHints": {
+        "geojson": "QGIS, ArcGIS va veb-xaritalar uchun (WGS 84).",
+        "kml": "Google Earth va mobil xaritalar uchun.",
+        "kmz": "Arxivdagi KML — Google Earth uchun.",
+        "gpx": "GPS navigatorlar uchun: nuqtalar — yoʻl nuqtalari, chiziqlar — treklar.",
+        "csv": "WKT geometriyali atributlar jadvali; nuqtalar koordinatalari ustunlarda.",
+        "xlsx": "Excel jadvali: atributlar, nuqtalar koordinatalari, WKT geometriya.",
+        "shp": ".shp, .dbf, .prj, .cpg li arxiv — har bir geometriya turi uchun alohida.",
+        "dxf": "Metrdagi R12 chizma: qatlam, imzoli nuqtalar, chiziqlar va konturlar.",
+        "tif": "Web Mercator (EPSG:3857) dagi shaffof GeoTIFF.",
+        "png": "Arxivda .pgw world-fayl va .prj bilan PNG rasm.",
+        "kmzRaster": "Google Earth uchun qatlam (GroundOverlay)."
+      },
+      "crsKinds": {
+        "wgs84": "WGS 84 — gradus",
+        "utm": "UTM (WGS 84), {z}-zona",
+        "gk": "SK-42 Gauss–Kryuger, {z}-zona"
+      }
     },
     "imp": {
       "title": "Xaritaga import",
@@ -1745,11 +1912,21 @@
       "choose": "Fayl tanlash",
       "limit": "{mb} MB gacha",
       "errors": {
-        "unsupported": "Veb-versiya {ext} formatini hali oʻqiy olmaydi. GeoJSON, KML, GPX yoki CSV dan foydalaning — yoki faylni Windows ilovasida oching.",
+        "unsupported": "{ext} formati oʻqilmaydi. GeoJSON, KML/KMZ, GPX, CSV, Excel, Shapefile, DXF, GeoTIFF, JPG/PNG/PDF skanlar va MBTiles mos keladi.",
         "badFile": "Faylni oʻqib boʻlmadi — u shikastlanmagan va formatga mosligini tekshiring.",
         "empty": "Faylda geometriyali obyektlar yoʻq.",
         "projected": "Koordinatalar WGS 84 graduslarida emas. Faylni EPSG:4326 da qayta saqlab, yana yuklang.",
-        "tooBig": "Fayl {mb} MB dan katta. Katta fayllarni Windows ilovasida yuklash mumkin."
+        "tooBig": "Fayl {mb} MB dan katta.",
+        "noGeo": "TIFF faylida geografik bogʻlanish yoʻq. Koordinata tizimi bor GeoTIFF kerak — yoki skanni Windows ilovasida bogʻlang.",
+        "crs": "{code} koordinata tizimi hali qoʻllab-quvvatlanmaydi. Rastrni EPSG:4326, EPSG:3857 yoki UTM (WGS 84) da qayta saqlang.",
+        "saveFailed": "Rastrni saqlab boʻlmadi — brauzerda joy tugagan boʻlishi mumkin.",
+        "georef": "Bogʻlab boʻlmadi: nuqtalar bir chiziqda yotadi yoki koordinatalar notoʻgʻri.",
+        "mbtilesVector": "Bu MBTiles da vektor plitkalar (PBF) — faqat rastr plitkalar (PNG, JPG, WebP) mos keladi.",
+        "oldExcel": "Eski Excel formati (.xls) oʻqilmaydi — faylni .xlsx yoki CSV sifatida saqlang.",
+        "dwg": "DWG oʻqilmaydi — chizmani DXF sifatida saqlang.",
+        "noShp": "Arxivda shapefile (.shp) yoki boshqa xarita fayli yoʻq.",
+        "shpParts": "Shapefile uchun .shp, .dbf va .prj ni birga tanlang — yoki ularni bitta .zip da yuklang.",
+        "dxfBinary": "Ikkilik DXF oʻqilmaydi — chizmani ASCII DXF sifatida saqlang."
       },
       "vector": "Vektor maʼlumotlar",
       "raster": "Rastrlar va tagliklar",
@@ -1760,7 +1937,7 @@
         },
         "kml": {
           "name": "KML",
-          "note": "Google Earth, Organic Maps"
+          "note": "Google Earth, Organic Maps; rasm qatlamlari"
         },
         "gpx": {
           "name": "GPX",
@@ -1768,27 +1945,35 @@
         },
         "csv": {
           "name": "CSV",
-          "note": "kenglik va uzunlikli jadval"
+          "note": "kenglik va uzunlik yoki X / Y li jadval"
         },
         "shp": {
           "name": "Shapefile",
-          "note": ".shp, .dbf, .prj bilan .zip"
+          "note": ".zip yoki .shp + .dbf + .prj birga"
         },
         "dxf": {
           "name": "DXF",
-          "note": "chizmalar, faqat metrda"
+          "note": "metrdagi chizmalar — UTM, SK-42"
         },
         "tif": {
           "name": "GeoTIFF",
-          "note": "geologik xaritalar, suratlar"
+          "note": "geologik xaritalar, suratlar, relyef"
         },
         "img": {
           "name": "JPG / PNG / PDF",
-          "note": "3+ nuqta boʻyicha bogʻlangan xarita skani"
+          "note": "xarita skani: world-fayl, GeoPDF yoki 3+ nuqta"
         },
         "mbtiles": {
           "name": "MBTiles",
-          "note": "tayyor oflayn xarita"
+          "note": "tayyor oflayn xarita (rastr)"
+        },
+        "kmz": {
+          "name": "KMZ",
+          "note": "rasmli KML arxivi"
+        },
+        "xlsx": {
+          "name": "Excel",
+          "note": ".xlsx, koordinatali istalgan varaq"
         }
       },
       "soon": "tez orada",
@@ -1826,7 +2011,53 @@
       "scopePersonal": "Faqat men — barcha loyihalarda",
       "scopeProject": "Loyiha ishtirokchilari: {name}",
       "privacyPersonal": "Havola orqali ulangan xaritani faqat siz koʻrasiz — barcha loyihalarda. Yuklangan fayllarni loyiha ishtirokchilari koʻradi. Asl fayl oʻzgarmaydi.",
-      "privacyProject": "Havola orqali ulangan xarita va yuklangan fayllarni «{name}» loyihasi ishtirokchilari koʻradi. Asl fayl oʻzgarmaydi."
+      "privacyProject": "Havola orqali ulangan xarita va yuklangan fayllarni «{name}» loyihasi ishtirokchilari koʻradi. Asl fayl oʻzgarmaydi.",
+      "limitTif": "{mb} MB gacha, rastrlar va arxivlar — {tif} MB gacha",
+      "reading": "Fayl oʻqilmoqda, koordinatalar qayta hisoblanmoqda…",
+      "crsRaster": "{crs} → Web Mercator",
+      "rasterKind": "Mazmuni",
+      "rasterKinds": {
+        "rgb": "rangli tasvir",
+        "palette": "palitrali tasvir",
+        "gray": "kulrang tuslar",
+        "values": "qiymatlar (balandlik va h.k.), rang shkalasi"
+      },
+      "extent": "Qamrov",
+      "rasterNote": "Rastr uzun tomoni boʻyicha 4096 pks gacha kichraytiriladi — dala ishi uchun odatda yetarli.",
+      "willAddRaster": "rastr qatlami qoʻshiladi",
+      "multiHint": "Bir nechta faylni birdan tanlash mumkin: .shp bilan .dbf va .prj, skan bilan world-fayl.",
+      "saving": "Saqlanmoqda…",
+      "crsDetected": "Fayldan aniqlandi.",
+      "crsGuessed": "Koordinatalar boʻyicha taxmin qilindi — quyidagi qamrovni tekshiring.",
+      "crsFromFile": "Fayldan: {name}",
+      "epsgPlaceholder": "Boshqa — EPSG kodi",
+      "epsgApply": "Qoʻllash",
+      "sk42": "SK-42 (gradus)",
+      "gk": "SK-42 Gauss–Kryuger, zona",
+      "swapped": "Jadvalda X va Y joyi almashtirildi: geodezistlarda X — shimolga.",
+      "sheet": "Varaq",
+      "yCol": "Y — shimol, m",
+      "xCol": "X — sharq, m",
+      "mbtilesZoom": "{z}-masshtab darajasi olindi — 4096 pks ga sigʻadigan eng batafsili.",
+      "georefTitle": "Bogʻlash",
+      "georefGeoPdf": "GeoPDF — bogʻlash fayldan olindi.",
+      "georefWorld": "World-fayl {file}. Koordinata tizimini tekshiring.",
+      "georefHelp": "Skan bogʻlanmagan. Skandagi aniq nuqtani bosing (toʻr kesishmasi, choʻqqi, quduq ogʻzi), soʻng oʻngdagi xaritada oʻsha joyni — yoki jadvalga koordinatalarni kiriting. Kamida 3 nuqta kerak, burchaklarda 4–6 ta yaxshiroq.",
+      "georefScanAlt": "Skan: bogʻlash nuqtasini qoʻyish uchun bosing",
+      "georefMapAlt": "Bogʻlash nuqtalari uchun xarita",
+      "gcpCrs": "Nuqtalar koordinatalari",
+      "gcpClear": "Nuqtalarni tozalash",
+      "gcpPixel": "Skanda",
+      "gcpLat": "Kenglik",
+      "gcpLon": "Uzunlik",
+      "gcpX": "X — sharq, m",
+      "gcpY": "Y — shimol, m",
+      "gcpClickScan": "skanni bosing",
+      "gcpRemove": "Nuqtani oʻchirish",
+      "gcpNeed": "Yana nuqta kerak: {n}.",
+      "gcpOk": "Bogʻlash nuqtalari: {n}",
+      "gcpRms": "oʻrtacha xatolik {m} m",
+      "willAddScan": "skan bogʻlanib, rastr sifatida qoʻshiladi"
     },
     "myMaps": "Mening xaritalarim",
     "useMap": "«{name}» xaritasini taglik sifatida ishlatish",
@@ -1835,7 +2066,26 @@
     "connectMap": "XYZ xaritani ulash",
     "mapPersonal": "shaxsiy · barcha loyihalarda",
     "mapProject": "ishtirokchilar uchun: {name}",
-    "areaLabel": "Ish hududi"
+    "areaLabel": "Ish hududi",
+    "rasterSummary": "rastr {w} × {h} px",
+    "profileLabels": {
+      "profile": "P-{n}",
+      "picket": "PK {k} · {m} m",
+      "m": "m",
+      "profileField": "Profil",
+      "picketField": "Piket",
+      "none": "—",
+      "moveToPicket": "Piket koordinatalari",
+      "taken": "Bu piketda allaqachon {id} yozuvi bor.",
+      "far": "Nuqta piketdan {d} uzoqda — koordinatalarni tekshiring yoki boshqa piket tanlang.",
+      "onPicket": "Nuqta piketdan {d} uzoqda.",
+      "fromPicket": "piketdan {d}",
+      "nearest": "Eng yaqin piket: {p}, {d}.",
+      "attach": "Bogʻlash",
+      "hint": "Namuna profilda olingan boʻlsa, profil va piketni tanlang — yozuv namuna olish jarayonida hisobga olinadi.",
+      "progress": "Namuna olingan piketlar: {n} / {total}",
+      "next": "{p} da namuna"
+    }
   },
   "dev": {
     "badge": "Developer",
@@ -2171,7 +2421,11 @@
       "geojson": "GeoJSON",
       "kml": "KML",
       "gpx": "GPX",
-      "json": "JSON — barcha maʼlumotlar"
+      "json": "JSON — barcha maʼlumotlar",
+      "xlsx": "Excel — barcha jadvallar",
+      "kmz": "KMZ",
+      "shp": "Shapefile",
+      "dxf": "DXF"
     },
     "formatHints": {
       "pdf": "Chop etish uchun hujjat: ISO 7200 boʻyicha sarlavha bloki, ISO 216 boʻyicha varaq. Chop etish oynasida «PDF sifatida saqlash» ni tanlang.",
@@ -2180,10 +2434,14 @@
       "csvSamples": "Namunalar roʻyxati: olish usuli, massa, chuqurlik, tahlil, laboratoriya, natija — laboratoriyaga yuborish uchun.",
       "csvIntervals": "Kesim intervallari (hole_id, dan, gacha, jins, tavsif, kern chiqishi) — Excel va quduq dasturlari uchun; quduq ogʻzi — «CSV — nuqtalar»da.",
       "svgLog": "Quduqning litologik ustuni rasm koʻrinishida: chuqurlik shkalasi, jinslar, kern chiqishi, namunalar, suv sathi. Brauzer, Word, Inkscape’da ochiladi.",
-      "geojson": "GIS uchun nuqtalar va ish hududi (RFC 7946, WGS 84).",
-      "kml": "Google Earth va mobil xaritalar uchun (OGC KML 2.2).",
-      "gpx": "GPS-navigatorlar uchun yoʻl nuqtalari (GPX 1.1).",
-      "json": "Geo-Note maʼlumotlarining toʻliq nusxasi — zaxira."
+      "geojson": "GAT uchun nuqtalar, marshrut treklari va ish hududi (RFC 7946, WGS 84).",
+      "kml": "Google Earth va mobil xaritalar uchun (OGC KML 2.2); marshrut treklari — chiziqlar.",
+      "gpx": "GPS navigatorlar uchun yoʻl nuqtalari va marshrut treklari (GPX 1.1).",
+      "json": "Geo-Note maʼlumotlarining toʻliq nusxasi — zaxira.",
+      "xlsx": "Excel kitobi: nuqtalar, oʻlchovlar, namunalar va quduq kesimi — alohida varaqlarda.",
+      "kmz": "Arxivdagi KML — Google Earth uchun; marshrut treklari — chiziqlar.",
+      "shp": "ArcGIS, QGIS, MapInfo uchun shapefile: nuqtalar, treklar va ish hududi .zip da alohida fayllar.",
+      "dxf": "AutoCAD, CREDO, Micromine uchun metrdagi chizma: raqamli nuqtalar, treklar, ish hududi; qatlam — yozuv turi boʻyicha."
     },
     "contents": "Hujjat tarkibi",
     "sections": {
@@ -2334,7 +2592,13 @@
       "lineageText": "Geo-Note ga kiritilgan dala kuzatuvlari; koordinatalar — qurilmaning sunʼiy yoʻldosh qabul qilgichidan.",
       "features": "Obyektlar",
       "featuresValue": "nuqtalar: {r}, oʻlchovlar: {m}, namunalar: {s}"
-    }
+    },
+    "crsKinds": {
+      "wgs84": "WGS 84 — gradus",
+      "utm": "UTM (WGS 84) — hudud zonasi",
+      "gk": "SK-42 Gauss–Kryuger — hudud zonasi"
+    },
+    "failed": "Faylni tayyorlab boʻlmadi."
   },
   "tma": {
     "appTitle": "Geo-Note",

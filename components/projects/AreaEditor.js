@@ -16,7 +16,7 @@ import {
   suggestCrs,
   verticesText,
 } from "@/lib/area";
-import { ImportError, MAX_FILE_MB, SUPPORTED, coordText, formatOf, fromUtm, guessLabelField, parseFile, stats, toUtm } from "@/lib/geo";
+import { ImportError, MAX_FILE_MB, VECTOR_FORMATS, coordText, formatOf, fromUtm, guessLabelField, stats, toUtm } from "@/lib/geo";
 import { fill } from "@/lib/i18n/fill";
 
 // Редактор района работ в форме проекта.
@@ -32,7 +32,7 @@ const UZ = [
 ];
 const POINTS_BUFFER_M = 500;
 const FILE_BUFFER_M = 200;
-const ACCEPT = ".geojson,.json,.kml,.gpx,.csv,.txt";
+const ACCEPT = ".geojson,.json,.kml,.kmz,.gpx,.csv,.txt,.xlsx,.zip,.shp,.shx,.dbf,.prj,.cpg,.dxf";
 
 // Состояние редактора: ring/closed/holes — одиночный контур (вершины правятся),
 // geometry — несколько участков (только просмотр)
@@ -44,7 +44,9 @@ function fromArea(area) {
     : { ring: null, closed: false, holes: [], geometry: area.geometry, source: area.source, fileName: area.fileName ?? null };
 }
 
-export function AreaEditor({ value, onChange, records = [], lang, f, tmap, crs, onCrs }) {
+// layers — слои карты проекта (в том числе ещё не сохранённые), profiles — профили опробования
+// для показа; apiRef — управление картой снаружи (fitLayer после импорта).
+export function AreaEditor({ value, onChange, records = [], lang, f, tmap, crs, onCrs, layers, profiles, apiRef }) {
   const fa = f.areaEditor;
   const [ed, setEd] = useState(() => fromArea(value));
   const [mode, setMode] = useState("cursor"); // cursor | draw | rect
@@ -56,7 +58,8 @@ export function AreaEditor({ value, onChange, records = [], lang, f, tmap, crs, 
   const [typed, setTyped] = useState(null);
   const backup = useRef(null);
   const input = useRef(null);
-  const api = useRef(null);
+  const ownApi = useRef(null);
+  const api = apiRef ?? ownApi;
 
   const located = records.filter((r) => r.coords);
   const error = ed.ring && ed.closed ? ringError(ed.ring) : null;
@@ -113,15 +116,21 @@ export function AreaEditor({ value, onChange, records = [], lang, f, tmap, crs, 
     commit(next);
   }
 
-  async function loadFile(file) {
+  async function loadFile(picked) {
     setFileError(null);
     setNote(null);
     setChoice(null);
     try {
-      const format = formatOf(file.name);
-      if (!SUPPORTED.includes(format)) throw new ImportError("unsupported", { ext: file.name.split(".").pop().toUpperCase() });
-      if (file.size > MAX_FILE_MB * 1024 * 1024) throw new ImportError("tooBig");
-      const { data } = parseFile(await file.text(), format);
+      const files = Array.isArray(picked) ? picked : [picked];
+      const format = formatOf(files[0].name);
+      if (!VECTOR_FORMATS.includes(format) && !files.some((f) => VECTOR_FORMATS.includes(formatOf(f.name)))) throw new ImportError("unsupported", { ext: files[0].name.split(".").pop().toUpperCase() });
+      // Любой векторный формат; система координат — из файла или угаданная (UTM, СК-42…)
+      const { readImport } = await import("@/lib/import-file");
+      const res = await readImport(files, { lon: located[0]?.coords.lon ?? null });
+      if (res.kind !== "vector") throw new ImportError("unsupported", { ext: files[0].name.split(".").pop().toUpperCase() });
+      const { crsFromEpsg, reprojectFc } = await import("@/lib/crs");
+      const data = reprojectFc(res.raw, typeof res.crs === "object" ? res.crs : crsFromEpsg(res.crs));
+      const file = files[0];
       const polys = filePolygons(data, guessLabelField(stats(data).fields));
       if (polys.length === 1) return setGeometry(polys[0].geometry, "file", file.name);
       if (polys.length > 1) return setChoice({ fileName: file.name, polys });
@@ -131,7 +140,7 @@ export function AreaEditor({ value, onChange, records = [], lang, f, tmap, crs, 
       setGeometry(hullPolygon(coords, FILE_BUFFER_M), "file", file.name);
       setNote(fill(fa.fileHull, { m: FILE_BUFFER_M }));
     } catch (e) {
-      setFileError(e instanceof ImportError ? fill(tmap.imp.errors[e.code] ?? tmap.imp.errors.badFile, { ext: e.params.ext, mb: MAX_FILE_MB }) : tmap.imp.errors.badFile);
+      setFileError(e instanceof ImportError ? fill(tmap.imp.errors[e.code] ?? tmap.imp.errors.badFile, { ext: e.params.ext, mb: e.params.mb ?? MAX_FILE_MB }) : tmap.imp.errors.badFile);
     }
   }
 
@@ -188,6 +197,8 @@ export function AreaEditor({ value, onChange, records = [], lang, f, tmap, crs, 
         fitExtra={fitExtra}
         fitKey={`area-${fit}`}
         apiRef={api}
+        layers={layers}
+        profiles={profiles}
         height={320}
         labels={miniLabels(tmap, f.area)}
       >
@@ -314,11 +325,12 @@ export function AreaEditor({ value, onChange, records = [], lang, f, tmap, crs, 
               ref={input}
               type="file"
               accept={ACCEPT}
+              multiple
               className="hidden"
               onChange={(e) => {
-                const file = e.target.files?.[0];
+                const files = [...(e.target.files ?? [])];
                 e.target.value = "";
-                if (file) loadFile(file);
+                if (files.length) loadFile(files);
               }}
             />
             {located.length > 0 && (

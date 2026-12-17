@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -104,6 +105,10 @@ export default async function MobilePage() {
             soon={t.soon}
           />
         </div>
+
+        <Link href={`/${lang}/download`} className="font-semibold">
+          {t.androidApk}
+        </Link>
 
         <p className="m-0 text-muted">{t.desktopHint}</p>
       </div>

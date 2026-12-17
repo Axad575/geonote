@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -15,9 +16,9 @@ export function AuthShell({ lang, common, aside, children }) {
             {common.about}
           </a>
           {" · "}
-          <a href="#" className="text-muted">
-            {common.downloadWindows}
-          </a>
+          <Link href={`/${lang}/download`} className="text-muted">
+            {common.downloadApp}
+          </Link>
         </nav>
       </section>
 

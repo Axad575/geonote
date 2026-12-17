@@ -11,7 +11,7 @@
       "switch": "Switch theme"
     },
     "about": "About",
-    "downloadWindows": "Download for Windows"
+    "downloadApp": "Mobile app"
   },
   "login": {
     "pageTitle": "Sign in",
@@ -92,7 +92,7 @@
     "map": "Map",
     "library": "Library",
     "tickets": "Tickets",
-    "download": "Download for Windows",
+    "download": "Mobile app",
     "settings": "Settings",
     "menu": "Menu",
     "profile": "Profile"
@@ -177,7 +177,72 @@
     "appStoreCaption": "Download on the",
     "googlePlayCaption": "Get it on",
     "soon": "Coming soon",
-    "desktopHint": "Until the app is out, open this address on a computer."
+    "desktopHint": "Until the app is out, open this address on a computer.",
+    "androidApk": "Download for Android (APK)"
+  },
+  "download": {
+    "pageTitle": "Download Geo-Note for Android",
+    "description": "Geo-Note for Android: field records, a map and measurements with the phone’s compass. Install from an APK.",
+    "nav": {
+      "label": "Page sections",
+      "install": "Installation",
+      "req": "Requirements",
+      "other": "Other versions"
+    },
+    "badge": "Android · install from APK",
+    "title": "Geo-Note for Android",
+    "lead": "Field records, a map and measurements with the phone’s compass. Works offline; records go to the cloud once you have a connection.",
+    "downloadApk": "Download APK",
+    "howTo": "How to install",
+    "soon": "Soon",
+    "meta": "Version {version} · {size} MB · Android {min}+",
+    "notReady": "The build is being prepared. The file link will appear on this page.",
+    "installTitle": "Install in three steps",
+    "installText": "The app isn’t in a store, so your phone will ask you to allow installing from a file.",
+    "steps": [
+      {
+        "title": "Download the file",
+        "text": "Tap “Download APK” and wait for it to finish. The file will be in your Downloads folder."
+      },
+      {
+        "title": "Allow installation",
+        "text": "Open the file. If your phone asks, allow installs from this source in settings."
+      },
+      {
+        "title": "Sign in and work",
+        "text": "Open Geo-Note and sign in with your account or Telegram. After that you only need a connection to sync."
+      }
+    ],
+    "reqTitle": "Requirements",
+    "req": {
+      "android": "Android version",
+      "androidValue": "{min} or later",
+      "space": "Storage",
+      "spaceValue": "{size} MB",
+      "permissions": "Permissions",
+      "permissionsValue": "location, camera, sensors",
+      "internet": "Internet",
+      "internetValue": "only to sign in and sync",
+      "unknown": "to be confirmed"
+    },
+    "otherTitle": "Other versions",
+    "otherText": "Records sync across all your devices.",
+    "web": {
+      "title": "Web",
+      "text": "The full version in a desktop browser.",
+      "action": "Open the web version"
+    },
+    "telegram": {
+      "title": "Telegram Mini App",
+      "text": "Quickly record a point right from the bot chat.",
+      "action": "Open in Telegram"
+    },
+    "windows": {
+      "title": "Windows",
+      "text": "Desktop app with an offline database.",
+      "action": "Download .exe"
+    },
+    "home": "Home"
   },
   "records": {
     "title": "Records",
@@ -855,7 +920,7 @@
       "undoVertex": "Undo vertex",
       "close": "Close outline",
       "cancel": "Cancel",
-      "formats": "GeoJSON, KML, GPX or CSV",
+      "formats": "GeoJSON, KML/KMZ, GPX, CSV, Excel, Shapefile or DXF",
       "fromPoints": "From project points · {n}",
       "fromPointsTitle": "Outline around all project points with a {m} m margin",
       "drawHint": "Click the map to place vertices. Double-click or click the first (yellow) vertex to close the outline.",
@@ -927,7 +992,35 @@
     "delete": "Delete project",
     "deleteText": "The project will be deleted permanently.",
     "confirmDelete": "Delete project “{name}”? This can’t be undone.",
-    "confirm": "Yes, delete"
+    "confirm": "Yes, delete",
+    "layers": {
+      "title": "Map layers",
+      "text": "Geological maps, GeoTIFF imagery, points and lines from GeoJSON, KML, GPX or CSV — they will show on the project map.",
+      "import": "Import to map",
+      "savedOnCreate": "Layers are saved together with the project.",
+      "savedOnSave": "Layers are added to the project when you save."
+    },
+    "profiles": {
+      "title": "Sampling profiles",
+      "enable": "Split the area into profiles",
+      "text": "Parallel lines across the work area along which geologists take samples. Sampling points are placed along each profile at a fixed step.",
+      "azimuth": "Profile azimuth, °",
+      "spacing": "Between profiles, m",
+      "step": "Sample step along profile, m",
+      "hint": "Azimuth is measured clockwise from north; profiles usually run across the strike. Step 0 — lines only, no points.",
+      "summary": "Profiles: {n}",
+      "length": "total length {km} km",
+      "points": "sampling points: {n}",
+      "errNoArea": "Set the work area first — profiles are built inside it.",
+      "errors": {
+        "azimuth": "Azimuth must be a number from 0 to 359.",
+        "spacing": "Profile spacing must be at least 1 m.",
+        "step": "Sample step must be 0 or more.",
+        "tooMany": "Too many profiles (over 1,000) — increase the spacing.",
+        "tooManyPoints": "Too many sampling points (over 20,000) — increase the sample step.",
+        "none": "No profiles fall inside the area — reduce the spacing."
+      }
+    }
   },
   "record": {
     "edit": "Edit",
@@ -1251,7 +1344,36 @@
       "trackOptionalHint": "The length is calculated from the stations. If you have an exact GPS track, load or draw it and the length will follow the track.",
       "lengthByTrackNote": "The traverse length follows the track.",
       "errPointCoords": "Station {p}: enter coordinates.",
-      "errRouteLength": "Add at least two stations with coordinates, a track or the traverse length."
+      "errRouteLength": "Add at least two stations with coordinates, a track or the traverse length.",
+      "live": {
+        "title": "Route in progress",
+        "states": {
+          "live": "Recording",
+          "paused": "Paused",
+          "stale": "No signal"
+        },
+        "updated": "Updated",
+        "elapsed": "On the way",
+        "distance": "Covered",
+        "speed": "Speed",
+        "avgSpeed": "Average speed",
+        "position": "Position",
+        "accuracy": "Accuracy",
+        "lastPoint": "Last point",
+        "kmUnit": "km",
+        "mUnit": "m",
+        "speedUnit": "km/h",
+        "follow": "Follow the position on the map",
+        "refresh": "Refresh",
+        "checked": "Data checked {ago}",
+        "auto": "Data updates automatically",
+        "syncError": "Can't reach the server — will retry in a few seconds.",
+        "demoHint": "Demo mode: changes arrive from other tabs of this browser.",
+        "staleHint": "The phone hasn't sent the track for {ago}. There may be no network — data will arrive when the connection is back.",
+        "agoSec": "{n} s ago",
+        "agoMin": "{n} min ago",
+        "agoHour": "{h} h {m} min ago"
+      }
     },
     "attitude": {
       "instrument": "Instrument",
@@ -1657,13 +1779,21 @@
     "noCoords": "no coordinates: {n}",
     "noData": "no data",
     "imported": "Imported layers",
-    "noImported": "None yet. Add a GeoJSON, KML, GPX or CSV file.",
+    "noImported": "None yet. Add a map file — GeoJSON, KML, Shapefile, DXF, GeoTIFF, a scan and more.",
     "formats": {
       "geojson": "GeoJSON",
       "kml": "KML",
       "gpx": "GPX",
       "csv": "CSV",
-      "xyz": "XYZ"
+      "xyz": "XYZ",
+      "tif": "GeoTIFF",
+      "kmz": "KMZ",
+      "xlsx": "Excel",
+      "shp": "Shapefile",
+      "dxf": "DXF",
+      "img": "Scan",
+      "pdf": "PDF",
+      "mbtiles": "MBTiles"
     },
     "opacity": "Opacity",
     "opacityOf": "Opacity of layer “{name}”",
@@ -1731,7 +1861,44 @@
       "useAsBasemap": "Use as basemap",
       "isBasemap": "Selected as basemap",
       "personalTag": "Personal",
-      "visibleMe": "only you see it, in all projects"
+      "visibleMe": "only you see it, in all projects",
+      "values": "Values",
+      "rasterHint": "The raster was reprojected to Web Mercator on upload. Use the slider to change opacity; the basemap shows through empty areas.",
+      "exportTitle": "Download layer",
+      "exportFormat": "File format",
+      "exportCrs": "Coordinate system",
+      "exportDo": "Download",
+      "exportFailed": "Couldn't save the file.",
+      "exportFormats": {
+        "geojson": "GeoJSON",
+        "kml": "KML",
+        "kmz": "KMZ",
+        "gpx": "GPX",
+        "csv": "CSV",
+        "xlsx": "Excel (.xlsx)",
+        "shp": "Shapefile (.zip)",
+        "dxf": "DXF",
+        "tif": "GeoTIFF",
+        "png": "PNG + world file"
+      },
+      "exportHints": {
+        "geojson": "For QGIS, ArcGIS and web maps (WGS 84).",
+        "kml": "For Google Earth and mobile maps.",
+        "kmz": "Zipped KML — for Google Earth.",
+        "gpx": "For GPS units: points become waypoints, lines become tracks.",
+        "csv": "Attribute table with WKT geometry; point coordinates in columns.",
+        "xlsx": "Excel table: attributes, point coordinates, WKT geometry.",
+        "shp": "Archive with .shp, .dbf, .prj, .cpg — one shapefile per geometry type.",
+        "dxf": "R12 drawing in metres: layer, labelled points, lines and outlines.",
+        "tif": "GeoTIFF in Web Mercator (EPSG:3857) with transparency.",
+        "png": "PNG image with a .pgw world file and .prj in an archive.",
+        "kmzRaster": "Overlay for Google Earth (GroundOverlay)."
+      },
+      "crsKinds": {
+        "wgs84": "WGS 84 — degrees",
+        "utm": "UTM (WGS 84), zone {z}",
+        "gk": "SK-42 Gauss–Krüger, zone {z}"
+      }
     },
     "imp": {
       "title": "Import to map",
@@ -1745,11 +1912,21 @@
       "choose": "Choose file",
       "limit": "up to {mb} MB",
       "errors": {
-        "unsupported": "The web version can’t read {ext} yet. Use GeoJSON, KML, GPX or CSV — or open the file in the Windows app.",
+        "unsupported": "{ext} can't be read. Use GeoJSON, KML/KMZ, GPX, CSV, Excel, Shapefile, DXF, GeoTIFF, JPG/PNG/PDF scans or MBTiles.",
         "badFile": "Couldn’t read the file — check that it isn’t damaged and matches its format.",
         "empty": "The file has no features with geometry.",
         "projected": "Coordinates aren’t in WGS 84 degrees. Re-save the file in EPSG:4326 and upload again.",
-        "tooBig": "The file is larger than {mb} MB. Large files can be uploaded in the Windows app."
+        "tooBig": "The file is larger than {mb} MB.",
+        "noGeo": "This TIFF has no georeferencing. Use a GeoTIFF with a coordinate system — or georeference the scan in the Windows app.",
+        "crs": "Coordinate system {code} isn’t supported yet. Re-save the raster in EPSG:4326, EPSG:3857 or UTM (WGS 84).",
+        "saveFailed": "Couldn’t save the raster — the browser may be out of storage.",
+        "georef": "Georeferencing failed: the points lie on one line or the coordinates are wrong.",
+        "mbtilesVector": "This MBTiles has vector tiles (PBF) — only raster tiles (PNG, JPG, WebP) are supported.",
+        "oldExcel": "The old Excel format (.xls) can't be read — save the file as .xlsx or CSV.",
+        "dwg": "DWG can't be read — save the drawing as DXF.",
+        "noShp": "The archive has no shapefile (.shp) or other map file.",
+        "shpParts": "For a shapefile, pick .shp, .dbf and .prj together — or upload them as one .zip.",
+        "dxfBinary": "Binary DXF can't be read — save the drawing as ASCII DXF."
       },
       "vector": "Vector data",
       "raster": "Rasters and basemaps",
@@ -1760,7 +1937,7 @@
         },
         "kml": {
           "name": "KML",
-          "note": "Google Earth, Organic Maps"
+          "note": "Google Earth, Organic Maps; image overlays"
         },
         "gpx": {
           "name": "GPX",
@@ -1768,27 +1945,35 @@
         },
         "csv": {
           "name": "CSV",
-          "note": "table with latitude and longitude"
+          "note": "table with latitude and longitude or X / Y"
         },
         "shp": {
           "name": "Shapefile",
-          "note": ".zip with .shp, .dbf, .prj"
+          "note": ".zip or .shp + .dbf + .prj together"
         },
         "dxf": {
           "name": "DXF",
-          "note": "drawings, metres only"
+          "note": "drawings in metres — UTM, SK-42"
         },
         "tif": {
           "name": "GeoTIFF",
-          "note": "geological maps, imagery"
+          "note": "geological maps, imagery, elevation"
         },
         "img": {
           "name": "JPG / PNG / PDF",
-          "note": "map scan georeferenced by 3+ points"
+          "note": "map scan: world file, GeoPDF or 3+ points"
         },
         "mbtiles": {
           "name": "MBTiles",
-          "note": "ready-made offline map"
+          "note": "ready offline map (raster)"
+        },
+        "kmz": {
+          "name": "KMZ",
+          "note": "zipped KML with images"
+        },
+        "xlsx": {
+          "name": "Excel",
+          "note": ".xlsx, any sheet with coordinates"
         }
       },
       "soon": "soon",
@@ -1826,7 +2011,53 @@
       "scopePersonal": "Only me — in all projects",
       "scopeProject": "Project members: {name}",
       "privacyPersonal": "Only you will see the map connected by URL — in all projects. Uploaded files are visible to project members. The original file isn’t changed.",
-      "privacyProject": "The map connected by URL and uploaded files are visible to members of project “{name}”. The original file isn’t changed."
+      "privacyProject": "The map connected by URL and uploaded files are visible to members of project “{name}”. The original file isn’t changed.",
+      "limitTif": "up to {mb} MB, rasters and archives up to {tif} MB",
+      "reading": "Reading the file and converting coordinates…",
+      "crsRaster": "{crs} → Web Mercator",
+      "rasterKind": "Content",
+      "rasterKinds": {
+        "rgb": "colour image",
+        "palette": "palette image",
+        "gray": "greyscale",
+        "values": "values (elevation etc.), colour ramp"
+      },
+      "extent": "Extent",
+      "rasterNote": "The raster is reduced to 4096 px on the long side — usually enough for field work.",
+      "willAddRaster": "a raster layer will be added",
+      "multiHint": "You can pick several files at once: .shp with .dbf and .prj, a scan with its world file.",
+      "saving": "Saving…",
+      "crsDetected": "Taken from the file.",
+      "crsGuessed": "Guessed from the coordinates — check the extent below.",
+      "crsFromFile": "From file: {name}",
+      "epsgPlaceholder": "Other — EPSG code",
+      "epsgApply": "Apply",
+      "sk42": "SK-42 (degrees)",
+      "gk": "SK-42 Gauss–Krüger, zone",
+      "swapped": "X and Y in the table are swapped: surveyors use X for north.",
+      "sheet": "Sheet",
+      "yCol": "Y — north, m",
+      "xCol": "X — east, m",
+      "mbtilesZoom": "Zoom level {z} used — the most detailed that fits in 4096 px.",
+      "georefTitle": "Georeferencing",
+      "georefGeoPdf": "GeoPDF — georeferencing taken from the file.",
+      "georefWorld": "World file {file}. Check the coordinate system.",
+      "georefHelp": "The scan has no georeferencing. Click a distinct point on the scan (grid crossing, peak, well head), then the same place on the map on the right — or type coordinates in the table. At least 3 points are needed, 4–6 near the corners are better.",
+      "georefScanAlt": "Scan: click to place a control point",
+      "georefMapAlt": "Map for control points",
+      "gcpCrs": "Point coordinates",
+      "gcpClear": "Clear points",
+      "gcpPixel": "On scan",
+      "gcpLat": "Latitude",
+      "gcpLon": "Longitude",
+      "gcpX": "X — east, m",
+      "gcpY": "Y — north, m",
+      "gcpClickScan": "click on the scan",
+      "gcpRemove": "Remove point",
+      "gcpNeed": "Points still needed: {n}.",
+      "gcpOk": "Control points: {n}",
+      "gcpRms": "mean error {m} m",
+      "willAddScan": "the scan will be georeferenced and added as a raster"
     },
     "myMaps": "My maps",
     "useMap": "Use map “{name}” as the basemap",
@@ -1835,7 +2066,26 @@
     "connectMap": "Connect an XYZ map",
     "mapPersonal": "personal · in all projects",
     "mapProject": "for members: {name}",
-    "areaLabel": "Work area"
+    "areaLabel": "Work area",
+    "rasterSummary": "raster {w} × {h} px",
+    "profileLabels": {
+      "profile": "P-{n}",
+      "picket": "St. {k} · {m} m",
+      "m": "m",
+      "profileField": "Profile",
+      "picketField": "Station",
+      "none": "—",
+      "moveToPicket": "Use station coordinates",
+      "taken": "This station already has record {id}.",
+      "far": "The point is {d} from the station — check the coordinates or pick another station.",
+      "onPicket": "The point is {d} from the station.",
+      "fromPicket": "{d} from the station",
+      "nearest": "Nearest station: {p}, {d}.",
+      "attach": "Attach",
+      "hint": "If the sample was taken on a profile, pick the profile and station — the record will count towards sampling progress.",
+      "progress": "Stations sampled: {n} of {total}",
+      "next": "Sample at {p}"
+    }
   },
   "dev": {
     "badge": "Developer",
@@ -2171,7 +2421,11 @@
       "geojson": "GeoJSON",
       "kml": "KML",
       "gpx": "GPX",
-      "json": "JSON — all data"
+      "json": "JSON — all data",
+      "xlsx": "Excel — all tables",
+      "kmz": "KMZ",
+      "shp": "Shapefile",
+      "dxf": "DXF"
     },
     "formatHints": {
       "pdf": "Print-ready document: ISO 7200 title block, ISO 216 paper size. Choose “Save as PDF” in the print dialog.",
@@ -2180,10 +2434,14 @@
       "csvSamples": "Sample list: method, weight, depth, analysis, lab and result — ready to send to the lab.",
       "csvIntervals": "Log intervals (hole_id, from, to, rock, description, recovery) for Excel and drillhole software; collars are in “CSV — points”.",
       "svgLog": "The borehole log as an image: depth scale, rocks, core recovery, samples, water level. Opens in a browser, Word or Inkscape.",
-      "geojson": "Points and work area for GIS (RFC 7946, WGS 84).",
-      "kml": "For Google Earth and mobile maps (OGC KML 2.2).",
-      "gpx": "Waypoints for GPS devices (GPX 1.1).",
-      "json": "Full Geo-Note data export — a backup copy."
+      "geojson": "Points, route tracks and work area for GIS (RFC 7946, WGS 84).",
+      "kml": "For Google Earth and mobile maps (OGC KML 2.2); route tracks as lines.",
+      "gpx": "Waypoints and route tracks for GPS units (GPX 1.1).",
+      "json": "Full Geo-Note data export — a backup copy.",
+      "xlsx": "Excel workbook: points, measurements, samples and well logs on separate sheets.",
+      "kmz": "Zipped KML for Google Earth; route tracks as lines.",
+      "shp": "Shapefile for ArcGIS, QGIS, MapInfo: points, tracks and work area as separate files in a .zip.",
+      "dxf": "Drawing for AutoCAD, CREDO, Micromine in metres: numbered points, tracks, work area; one layer per record type."
     },
     "contents": "Document contents",
     "sections": {
@@ -2334,7 +2592,13 @@
       "lineageText": "Field observations entered in Geo-Note; coordinates from the device's satellite receiver.",
       "features": "Features",
       "featuresValue": "points: {r}, measurements: {m}, samples: {s}"
-    }
+    },
+    "crsKinds": {
+      "wgs84": "WGS 84 — degrees",
+      "utm": "UTM (WGS 84) — zone of the area",
+      "gk": "SK-42 Gauss–Krüger — zone of the area"
+    },
+    "failed": "Couldn't prepare the file."
   },
   "tma": {
     "appTitle": "Geo-Note",

@@ -19,8 +19,10 @@ import { LeafletMap } from "./LeafletMap";
 // area — район работ проекта (project.area): контур на карте, входит в охват.
 // Редактор района (форма проекта): tool "draw" | "rect" | "cursor", edit, onEdit, fitExtra —
 //   дополнительные точки [lat, lon] для охвата, apiRef — управление картой снаружи.
+// profiles — профили опробования (lib/profiles.js profileLayers).
 // tracks — треки маршрутов (см. LeafletMap), входят в охват; pointLabel(r) — подпись точки.
-export function MiniMap({ records, project = null, area = null, highlight = null, onSelect, pick = null, onPick, tool, edit, onEdit, fitExtra, apiRef, layers, tracks, pointLabel, height = 180, fitKey, labels, className = "", children }) {
+// live — текущее положение идущего маршрута, follow — держать его в центре.
+export function MiniMap({ records, project = null, area = null, highlight = null, onSelect, pick = null, onPick, live = null, follow = false, tool, edit, onEdit, fitExtra, apiRef, layers, tracks, profiles, pointLabel, height = 180, fitKey, labels, className = "", children }) {
   const own = useRef(null);
   const api = apiRef ?? own;
   const { basemap, setBasemap, custom } = useBasemap(project);
@@ -47,11 +49,14 @@ export function MiniMap({ records, project = null, area = null, highlight = null
         layers={layers}
         areas={areas}
         tracks={tracks}
+        profiles={profiles}
         edit={edit}
         onEdit={onEdit}
         selected={highlight ? { kind: "record", id: highlight } : null}
         tool={tool ?? (onPick ? "point" : "cursor")}
         pick={pick}
+        live={live}
+        follow={follow}
         fitKey={key}
         fitPoints={fitPoints}
         labels={{ aria: labels.aria }}

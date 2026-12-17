@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { defaultLocale, isLocale, LOCALE_COOKIE } from "@/lib/i18n/config";
-import { isMobileUserAgent, MOBILE_PAGE, TMA_PAGE } from "@/lib/device";
+import { DOWNLOAD_PAGE, isMobileUserAgent, MOBILE_PAGE, TMA_PAGE } from "@/lib/device";
 import { homeFor, ROLES, SESSION_COOKIE, verifySession } from "@/lib/session";
 
 // Страницы, открытые без входа
 const AUTH_PAGES = ["login", "register"];
-// Мини-приложение Telegram входит само (initData), поэтому тоже открыто без cookie
-const PUBLIC_PAGES = [...AUTH_PAGES, MOBILE_PAGE, TMA_PAGE];
+// Мини-приложение Telegram входит само (initData), поэтому тоже открыто без cookie.
+// Страница скачивания приложения нужна до входа.
+const PUBLIC_PAGES = [...AUTH_PAGES, MOBILE_PAGE, TMA_PAGE, DOWNLOAD_PAGE];
 
 // Выбор языка: сохранённый в cookie → Accept-Language браузера → язык по умолчанию.
 function pickLocale(request) {
@@ -41,10 +42,12 @@ export async function proxy(request) {
 
   // 2. Телефон или планшет → вместо любой страницы показываем заглушку
   //    с ссылками на мобильное приложение. Адрес в браузере не меняется.
-  //    Мини-приложение Telegram — исключение: оно и сделано для телефона.
+  //    Исключения: мини-приложение Telegram (оно и сделано для телефона)
+  //    и страница скачивания (APK скачивают с телефона).
   const mobilePath = `/${segment}/${MOBILE_PAGE}`;
-  const isTma = pathname.split("/")[2] === TMA_PAGE;
-  if (pathname !== mobilePath && !isTma && isMobileUserAgent(request.headers.get("user-agent"))) {
+  const second = pathname.split("/")[2];
+  const forPhone = second === TMA_PAGE || second === DOWNLOAD_PAGE;
+  if (pathname !== mobilePath && !forPhone && isMobileUserAgent(request.headers.get("user-agent"))) {
     const url = request.nextUrl.clone();
     url.pathname = mobilePath;
     return NextResponse.rewrite(url);
@@ -75,7 +78,7 @@ export async function proxy(request) {
   // работает только в консоли (вход «как пользователь» — позже, с журналом аудита)
   const isDev = session.role === ROLES.developer;
   if (page === "dev" && !isDev) return redirectTo(`/${segment}`);
-  if (page !== "dev" && page !== MOBILE_PAGE && page !== TMA_PAGE && isDev) return redirectTo(homeFor(session.role, segment));
+  if (page !== "dev" && page !== MOBILE_PAGE && page !== TMA_PAGE && page !== DOWNLOAD_PAGE && isDev) return redirectTo(homeFor(session.role, segment));
 }
 
 export const config = {

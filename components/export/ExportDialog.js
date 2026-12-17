@@ -16,7 +16,7 @@ import { TitleBlock } from "./PrintKit";
 // title, subtitle — для предпросмотра шапки; name — имя файлов
 
 // Образцы, разрез и колонка скважины — только когда в выгрузке есть что выгружать (DATA_FORMATS[x].when)
-const DATA = ["csv", "csvMeasurements", "csvSamples", "csvIntervals", "svgLog", "geojson", "kml", "gpx", "json"];
+const DATA = ["csv", "csvMeasurements", "csvSamples", "csvIntervals", "xlsx", "svgLog", "geojson", "kml", "kmz", "gpx", "shp", "dxf", "json"];
 
 function Field({ label, children, className = "" }) {
   return (
@@ -61,6 +61,8 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
   const [chk, setChk] = useState("");
   const [appr, setAppr] = useState("");
   const [error, setError] = useState("");
+  const [crs, setCrs] = useState("wgs84"); // система для Shapefile / DXF: wgs84 | utm | gk
+  const [busy, setBusy] = useState(false);
 
   const data = DATA.filter((x) => !DATA_FORMATS[x].when || DATA_FORMATS[x].when(records, kind));
   const formats = printable ? ["pdf", ...data] : data;
@@ -70,7 +72,7 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
 
   const toggle = (s) => setSections((list) => (list.includes(s) ? list.filter((x) => x !== s) : PRINT_SECTIONS[kind].filter((x) => x === s || list.includes(x))));
 
-  function submit() {
+  async function submit() {
     setError("");
     if (format === "pdf") {
       const q = printQuery({ sections, paper, orient, coord, map: mapValue, rev, status, date: today, by, chk, appr });
@@ -85,7 +87,24 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
       setError(tx.nothing);
       return;
     }
-    const text = f.build({ records, ctx: { lang, ...ctx }, area, name, raw, at: nowIso() });
+    const payload = { records, ctx: { lang, ...ctx }, area, name, raw, at: nowIso(), file: fileSafe(name), crs: f.crs?.includes(crs) ? crs : f.crs?.[0] };
+    if (f.buildBlob) {
+      setBusy(true);
+      try {
+        const { saveBlob } = await import("@/lib/vector-export");
+        const out = await f.buildBlob(payload);
+        saveBlob(out.blob, out.filename);
+      } catch (e) {
+        console.error(e);
+        setError(tx.failed);
+        return;
+      } finally {
+        setBusy(false);
+      }
+      onClose();
+      return;
+    }
+    const text = f.build(payload);
     downloadText(text, `${fileSafe(name)}.${f.ext}`, f.mime);
     onClose();
   }
@@ -105,7 +124,7 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
           <button type="button" className="gn-btn" onClick={onClose}>
             {tx.close}
           </button>
-          <button type="button" className="gn-btn gn-btn-primary" onClick={submit} disabled={format === "pdf" && sections.length === 0}>
+          <button type="button" className="gn-btn gn-btn-primary" onClick={submit} disabled={busy || (format === "pdf" && sections.length === 0)}>
             {format === "pdf" ? tx.open : tx.download}
           </button>
         </>
@@ -131,6 +150,11 @@ export function ExportDialog({ kind, lang, tx, target, records, area = null, ctx
           ))}
         </div>
         <p className="m-0 mt-2 text-[12px] text-muted">{tx.formatHints[format]}</p>
+        {DATA_FORMATS[format]?.crs && (
+          <Field label={tx.crs} className="mt-2 max-w-[360px]">
+            <Select value={DATA_FORMATS[format].crs.includes(crs) ? crs : DATA_FORMATS[format].crs[0]} onChange={setCrs} options={DATA_FORMATS[format].crs.map((k) => [k, tx.crsKinds[k]])} />
+          </Field>
+        )}
       </fieldset>
 
       {format === "pdf" && (

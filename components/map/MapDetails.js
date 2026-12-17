@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fill } from "@/lib/i18n/fill";
-import { coordText, downloadGeoJSON, featureLengthKm, featurePoint, stats } from "@/lib/geo";
+import { coordText, featureLengthKm, featurePoint, stats } from "@/lib/geo";
+import { getFile } from "@/lib/file-store";
 import { LAYER_COLORS, isPersonal } from "@/lib/map-layers-store";
 import { ME, coordsText, fullDate, localText, measurementText, nowIso, shortDate } from "@/lib/records";
 import { useRecords } from "@/lib/records-store";
@@ -112,6 +113,84 @@ export function RecordCard({ r, t, tr, types, tm, lang, projectName, color, onCl
   );
 }
 
+// ---------- Выгрузка слоя ----------
+
+// Векторный слой — во все форматы карты (lib/vector-export), растр — GeoTIFF, PNG + world-файл, KMZ
+function LayerExport({ layer, title, t, flash }) {
+  const tl = t.layer;
+  const raster = layer.format === "tif";
+  const [mod, setMod] = useState(null); // lib/vector-export, подгружается по требованию
+  const formats = raster ? ["tif", "png", "kmz"] : ["geojson", "kml", "kmz", "gpx", "csv", "xlsx", "shp", "dxf"];
+  const [format, setFormat] = useState(formats[0]);
+  const crsKinds = raster ? null : { shp: ["wgs84", "utm", "gk"], dxf: ["utm", "gk"], csv: ["wgs84", "utm", "gk"], xlsx: ["wgs84", "utm", "gk"] }[format];
+  const [crs, setCrs] = useState("wgs84");
+  const [busy, setBusy] = useState(false);
+  const kind = crsKinds?.includes(crs) ? crs : crsKinds?.[0];
+
+  const zoneText = (k) => {
+    if (!mod || k === "wgs84") return tl.crsKinds[k];
+    const code = mod.exportEpsg(k, layer.data);
+    return fill(tl.crsKinds[k], { z: k === "utm" ? `${code - 32600}N` : code - 28400 });
+  };
+
+  useEffect(() => {
+    let off = false;
+    import("@/lib/vector-export").then((m) => !off && setMod(m));
+    return () => {
+      off = true;
+    };
+  }, []);
+
+  async function run() {
+    if (!mod) return;
+    setBusy(true);
+    try {
+      const file = title.replace(/[\\/:*?"<>|]+/g, "_").trim() || "layer";
+      const out = raster
+        ? await mod.exportRaster({ name: title, bounds: layer.bounds }, await getFile(layer.image), format, file)
+        : await mod.exportVector(layer.data, format, { name: title, file, color: layer.color, labelField: layer.labelField, crs: kind });
+      mod.saveBlob(out.blob, out.filename);
+    } catch (e) {
+      console.error(e);
+      flash(tl.exportFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-divider pt-2">
+      <h3 className="m-0 text-[13px] font-semibold">{tl.exportTitle}</h3>
+      <div className="flex gap-1.5">
+        <span className="gn-select min-w-0 flex-1">
+          <select className="gn-btn w-full justify-start" aria-label={tl.exportFormat} value={format} onChange={(e) => setFormat(e.target.value)}>
+            {formats.map((f) => (
+              <option key={f} value={f}>
+                {tl.exportFormats[f]}
+              </option>
+            ))}
+          </select>
+        </span>
+        <button type="button" className="gn-btn" disabled={busy || !mod} onClick={run}>
+          {busy ? "…" : tl.exportDo}
+        </button>
+      </div>
+      {crsKinds && (
+        <span className="gn-select">
+          <select className="gn-btn w-full justify-start" aria-label={tl.exportCrs} value={kind} onChange={(e) => setCrs(e.target.value)}>
+            {crsKinds.map((k) => (
+              <option key={k} value={k}>
+                {zoneText(k)}
+              </option>
+            ))}
+          </select>
+        </span>
+      )}
+      <p className="m-0 text-[12px] text-muted">{tl.exportHints[raster && format === "kmz" ? "kmzRaster" : format]}</p>
+    </div>
+  );
+}
+
 // ---------- Импортированный слой ----------
 
 export function LayerDetails({ layer, feature, t, tm, lang, projectName, projectOptions, update, basemap, setBasemap, onSelectFeature, onZoom, onDelete, onClose, flash }) {
@@ -119,8 +198,10 @@ export function LayerDetails({ layer, feature, t, tm, lang, projectName, project
   const { create } = useRecords();
   const [table, setTable] = useState(false);
   const isXyz = layer.format === "xyz";
-  const s = isXyz ? null : stats(layer.data);
-  const f = feature != null && !isXyz ? layer.data.features[feature] : null;
+  const isRaster = layer.format === "tif"; // GeoTIFF: картинка без объектов
+  const noData = isXyz || isRaster;
+  const s = noData ? null : stats(layer.data);
+  const f = feature != null && !noData ? layer.data.features[feature] : null;
   const title = localText(layer.name, lang);
 
   const createRecords = () => {
@@ -141,10 +222,11 @@ export function LayerDetails({ layer, feature, t, tm, lang, projectName, project
 
   return (
     <>
-      <Head color={isXyz ? "#8b949e" : layer.color} title={fill(t.layer.title, { name: title })} onClose={onClose} close={t.close} />
+      <Head color={noData ? "#8b949e" : layer.color} title={fill(t.layer.title, { name: title })} onClose={onClose} close={t.close} />
       <div className="flex flex-wrap gap-1.5">
-        <span className="gn-tag">{t.formats[layer.format]}</span>
-        <span className="gn-tag">EPSG:{isXyz ? "3857" : "4326"}</span>
+        <span className="gn-tag">{t.formats[layer.source ?? layer.format] ?? layer.format}</span>
+        <span className="gn-tag">{isRaster ? layer.crs : `EPSG:${isXyz ? "3857" : "4326"}`}</span>
+        {isRaster && layer.px && <span className="gn-tag">{fill(t.rasterSummary, { w: layer.px[0], h: layer.px[1] })}</span>}
         {s && <span className="gn-tag">{fill(t.objects, { n: s.total })}</span>}
         <span className="gn-tag">{isPersonal(layer) ? t.layer.personalTag : projectName}</span>
       </div>
@@ -176,7 +258,7 @@ export function LayerDetails({ layer, feature, t, tm, lang, projectName, project
       )}
 
       <h3 className="m-0 mt-1 text-[13px] font-semibold">{t.layer.style}</h3>
-      {!isXyz && (
+      {!noData && (
         <div className="flex items-center gap-2">
           <span className="w-[80px] text-muted">{t.layer.color}</span>
           {LAYER_COLORS.map((c) => (
@@ -192,7 +274,7 @@ export function LayerDetails({ layer, feature, t, tm, lang, projectName, project
           ))}
         </div>
       )}
-      {!isXyz && (
+      {!noData && (
         <label className="flex items-center gap-2">
           <span className="w-[80px] text-muted">{t.layer.weight}</span>
           <input type="range" min="1" max="8" value={layer.weight} onChange={(e) => update(layer.id, { weight: Number(e.target.value) })} className="min-w-0 flex-1 accent-[var(--gn-accent)]" />
@@ -218,7 +300,17 @@ export function LayerDetails({ layer, feature, t, tm, lang, projectName, project
         </label>
       )}
 
-      {!isXyz && (
+      {isRaster && layer.kind === "values" && layer.range && (
+        <div className="flex items-center gap-2">
+          <span className="w-[80px] flex-none text-muted">{t.layer.values}</span>
+          <span className="tabular-nums">{Math.round(layer.range[0])}</span>
+          <i className="h-2.5 min-w-0 flex-1 rounded-full" style={{ background: "linear-gradient(90deg,#267300,#84b750,#f0dc82,#b0783c,#fafafa)" }} aria-hidden="true" />
+          <span className="tabular-nums">{Math.round(layer.range[1])}</span>
+        </div>
+      )}
+      {isRaster && <p className="m-0 text-[12px] text-muted">{t.layer.rasterHint}</p>}
+
+      {!noData && (
         <>
           <h3 className="m-0 mt-1 text-[13px] font-semibold">{t.layer.selected}</h3>
           {f ? (
@@ -242,11 +334,9 @@ export function LayerDetails({ layer, feature, t, tm, lang, projectName, project
               {t.layer.createRecords}
             </button>
           )}
-          <button type="button" className="gn-btn" onClick={() => downloadGeoJSON(title, layer.data)}>
-            {t.layer.export}
-          </button>
         </>
       )}
+      {!isXyz && <LayerExport layer={layer} title={title} t={t} flash={flash} />}
       {isXyz ? (
         <>
           <button

@@ -9,10 +9,14 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "geotiff": "3.0.5",
     "leaflet": "1.9.4",
     "next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
+    "proj4": "2.23.0",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "sql.js": "1.17.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

@@ -1,7 +1,7 @@
 import "../globals.css";
 import { locales } from "@/lib/i18n/config";
 import { InlineScript } from "@/components/InlineScript";
-import { MOBILE_PAGE, TMA_PAGE } from "@/lib/device";
+import { DOWNLOAD_PAGE, MOBILE_PAGE, TMA_PAGE } from "@/lib/device";
 import { getDictionary, getLocale } from "./dictionaries";
 
 export async function generateStaticParams() {
@@ -28,9 +28,9 @@ const themeScript = `try{var t=localStorage.getItem("gn-theme");if(t==="light"||
 
 // iPad с iPadOS 13+ представляется как Mac, и proxy его не распознаёт.
 // Отличаем по сенсорному экрану и отправляем на страницу для мобильных
-// (кроме мини-приложения Telegram — оно для телефона и планшета).
+// (кроме мини-приложения Telegram и страницы скачивания — они для телефона).
 const ipadScript = (lang) =>
-  `try{var p=location.pathname;if(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent)&&p!=="/${lang}/${MOBILE_PAGE}"&&p.indexOf("/${lang}/${TMA_PAGE}")!==0)location.replace("/${lang}/${MOBILE_PAGE}")}catch(e){}`;
+  `try{var p=location.pathname;if(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent)&&p!=="/${lang}/${MOBILE_PAGE}"&&p.indexOf("/${lang}/${TMA_PAGE}")!==0&&p!=="/${lang}/${DOWNLOAD_PAGE}")location.replace("/${lang}/${MOBILE_PAGE}")}catch(e){}`;
 
 export default async function RootLayout({ children }) {
   const lang = await getLocale();

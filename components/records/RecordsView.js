@@ -15,7 +15,10 @@ import { useRecords } from "@/lib/records-store";
 import { PhotoThumb } from "./Photos";
 import { useProjectLabel } from "./RecordView";
 import { useCoordFormat } from "@/lib/coord-format-store";
-import { isRoute, pointLabel, routeLabel } from "@/lib/routes";
+import { isRoute, pointLabel, routeLabel, routeLive } from "@/lib/routes";
+import { useNow } from "@/lib/use-now";
+import { useAutoRefresh } from "@/lib/api/client";
+import { LiveBadge } from "./LiveRoute";
 
 const TAB_FILTERS = {
   all: () => true,
@@ -55,6 +58,11 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
       return parent ? `${routeLabel(parent)} · ${pointLabel(r.routePoint, tr)}` : null;
     };
   }, [records, tr]);
+
+  // Идущие маршруты: метка «Идёт запись», данные обновляются чаще
+  const now = useNow(15000);
+  const liveOf = (r) => (isRoute(r) ? routeLive(r, now) : null);
+  useAutoRefresh("records-live", routes.some((r) => routeLive(r, now)) ? 10000 : 0);
 
   const counts = useMemo(
     () => Object.fromEntries(Object.entries(TAB_FILTERS).map(([k, f]) => [k, records.filter(f).length])),
@@ -162,7 +170,7 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
           {visible.length === 0 ? (
             <p className="m-0 border-t border-divider px-3 py-8 text-center text-muted">{t.empty}</p>
           ) : view === "table" ? (
-            <RecordsTable rows={visible} selected={selected} onSelect={setSelectedId} outside={outside} routeTag={routeTag} t={t} types={types} lang={lang} tm={tm} />
+            <RecordsTable rows={visible} selected={selected} onSelect={setSelectedId} outside={outside} routeTag={routeTag} liveOf={liveOf} tr={tr} t={t} types={types} lang={lang} tm={tm} />
           ) : view === "journal" ? (
             <RecordsJournal rows={visible} selected={selected} onSelect={setSelectedId} t={t} types={types} lang={lang} projectName={projectName} />
           ) : (
@@ -176,7 +184,7 @@ export function RecordsView({ lang, t, tr, types, tp, tm, tmap, tx }) {
   );
 }
 
-function RecordsTable({ rows, selected, onSelect, outside, routeTag, t, types, lang, tm }) {
+function RecordsTable({ rows, selected, onSelect, outside, routeTag, liveOf, tr, t, types, lang, tm }) {
   const [cf] = useCoordFormat();
   const nameOf = useMemberName(tm);
   return (
@@ -207,6 +215,7 @@ function RecordsTable({ rows, selected, onSelect, outside, routeTag, t, types, l
               <td className="whitespace-nowrap">
                 {types[r.type]}
                 {routeTag(r) && <span className="gn-tag ml-1.5">{routeTag(r)}</span>}
+                {liveOf?.(r) && <LiveBadge live={liveOf(r)} t={tr} className="ml-1.5" />}
               </td>
               <td className="whitespace-nowrap tabular-nums">
                 {coordsText(r, t, lang, cf)}

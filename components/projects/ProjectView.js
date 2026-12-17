@@ -169,7 +169,7 @@ export function ProjectView({ id, lang, t, tp, tm, types, tmap, tlib, tx }) {
 
           {tab === "records" && <RecordsTable records={own} t={t} types={types} lang={lang} />}
 
-          {tab === "map" && <MapTab records={own} projectId={p.id} area={area} lang={lang} t={t} types={types} tmap={tmap} />}
+          {tab === "map" && <MapTab records={own} projectId={p.id} area={area} profiles={p.profiles} lang={lang} t={t} types={types} tmap={tmap} />}
 
           {tab === "tasks" && <TasksTab p={p} lang={lang} t={t} tm={tm} onChange={setTasks} />}
 

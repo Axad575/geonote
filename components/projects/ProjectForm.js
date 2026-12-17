@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FormError } from "@/components/auth/FormError";
 import { Panel, Tag } from "@/components/ui/Panel";
 import { fill } from "@/lib/i18n/fill";
@@ -10,6 +10,11 @@ import { dm, projectDescription, projectName } from "@/lib/projects";
 import { useProjects } from "@/lib/projects-store";
 import { useRecords } from "@/lib/records-store";
 import { useMemberName, useWorkspace } from "@/lib/workspace-store";
+import { ImportDialog } from "@/components/map/ImportDialog";
+import { layerSummary } from "@/components/map/MapSidebar";
+import { LAYER_COLORS, useMapLayers } from "@/lib/map-layers-store";
+import { deleteFile } from "@/lib/file-store";
+import { PROFILE_DEFAULTS, makeProfiles, profileLayers } from "@/lib/profiles";
 import { AreaEditor } from "./AreaEditor";
 import { PRIORITY_TONE, useProjectOrStatus } from "./ProjectView";
 
@@ -29,12 +34,22 @@ const EMPTY = {
   priority: "medium",
   crs: "wgs84",
   area: null,
+  profiles: null,
   members: [],
 };
+
+// Проект, которого ещё нет: слои импортируются в него, id подставляется при создании
+const NEW_ID = "__new";
+
+// Добавить слои, импортированные в форме, когда у проекта уже есть id
+function addLayers(add, layers, projectId) {
+  for (const { id: _tmp, visible: _v, ...l } of layers) add({ ...l, project: l.scope === "personal" ? null : projectId });
+}
 
 // Страница «Новый проект»
 export function NewProjectForm(props) {
   const { create } = useProjects();
+  const { add } = useMapLayers();
   const router = useRouter();
   // Себя (владельца) сразу добавляем руководителем
   const { team } = useWorkspace();
@@ -45,8 +60,9 @@ export function NewProjectForm(props) {
     <ProjectForm
       {...props}
       initial={initial}
-      onSubmit={(data) => {
+      onSubmit={(data, layers) => {
         const id = create(data);
+        addLayers(add, layers, id);
         router.push(`/${props.lang}/projects/${id}`);
       }}
     />
@@ -56,6 +72,7 @@ export function NewProjectForm(props) {
 // Страница «Редактирование проекта»
 export function EditProjectForm({ id, ...props }) {
   const { update, remove } = useProjects();
+  const { add } = useMapLayers();
   const { records } = useRecords();
   const router = useRouter();
   const { p, status } = useProjectOrStatus(id, props.t, props.lang);
@@ -80,7 +97,8 @@ export function EditProjectForm({ id, ...props }) {
       initial={initial}
       editing={p}
       records={records.filter((r) => r.project === p.id)}
-      onSubmit={(data) => {
+      onSubmit={(data, layers) => {
+        addLayers(add, layers, id);
         update(id, { ...data, status: p.status === "archived" && data.status === "done" ? "archived" : data.status });
         router.push(back);
       }}
@@ -112,6 +130,53 @@ function ProjectForm({ lang, t, f, tp, tm, tmap, initial, editing, records, onSu
   );
   // ok | drawing (контур не замкнут) | invalid (стороны пересекаются)
   const [areaStatus, setAreaStatus] = useState("ok");
+  // Слои, импортированные в форме: сохраняются вместе с проектом
+  const [newLayers, setNewLayers] = useState([]);
+  const [importing, setImporting] = useState(false);
+  const mapApi = useRef(null);
+  // Форму закрыли без сохранения (Отмена, переход, закрытие вкладки) — картинки
+  // импортированных растров уже лежат в хранилище файлов, удаляем их
+  const pending = useRef([]);
+  const saved = useRef(false);
+  useEffect(() => {
+    pending.current = newLayers;
+  }, [newLayers]);
+  useEffect(() => {
+    const drop = () => {
+      if (saved.current) return;
+      for (const l of pending.current) if (l.image) deleteFile(l.image).catch(() => {});
+      pending.current = [];
+    };
+    window.addEventListener("pagehide", drop);
+    return () => {
+      window.removeEventListener("pagehide", drop);
+      drop();
+    };
+  }, []);
+  const { layers: storedLayers } = useMapLayers();
+  const projectId = editing?.id ?? NEW_ID;
+  const mapLayers = useMemo(
+    () => [...newLayers, ...(editing ? storedLayers.filter((l) => l.project === editing.id && l.format !== "xyz") : [])],
+    [newLayers, storedLayers, editing]
+  );
+  // Профили опробования: поля ввода — строками, расчёт — по району
+  const [prof, setProf] = useState(() => {
+    const p = initial.profiles ?? PROFILE_DEFAULTS;
+    return { on: !!initial.profiles, azimuth: String(p.azimuth), spacing: String(p.spacing), step: String(p.step) };
+  });
+  const profParams = { azimuth: Number(prof.azimuth.replace(",", ".")), spacing: Number(prof.spacing.replace(",", ".")), step: Number(prof.step.replace(",", ".") || 0) };
+  const profResult = useMemo(
+    () => (prof.on && v.area?.geometry ? makeProfiles(v.area.geometry, profParams) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [prof.on, prof.azimuth, prof.spacing, prof.step, v.area]
+  );
+  const profLabels = { profile: tmap.profileLabels.profile, picket: tmap.profileLabels.picket, m: tmap.profileLabels.m };
+  const profShown = useMemo(
+    () => (profResult?.lines ? profileLayers({ ...profParams, lines: profResult.lines }, profLabels) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profResult]
+  );
+  const setP = (k) => (e) => setProf((s) => ({ ...s, [k]: e.target.value.replace(/[^\d.,]/g, "") }));
   const set = (k) => (val) => {
     setV((s) => ({ ...s, [k]: val }));
     // Исправленное поле больше не подсвечиваем
@@ -138,11 +203,16 @@ function ProjectForm({ lang, t, f, tp, tm, tmap, initial, editing, records, onSu
       bad.end = true;
     } else if (areaStatus !== "ok") {
       err = areaStatus === "drawing" ? f.errAreaDrawing : f.errAreaInvalid;
+    } else if (prof.on && !v.area) {
+      err = f.profiles.errNoArea;
+    } else if (prof.on && profResult?.error) {
+      err = f.profiles.errors[profResult.error];
     }
     setError(err);
     setInvalid(bad);
     if (err) return;
 
+    saved.current = true;
     onSubmit({
       name,
       description: v.description.trim(),
@@ -154,8 +224,9 @@ function ProjectForm({ lang, t, f, tp, tm, tmap, initial, editing, records, onSu
       priority: v.priority,
       crs: v.crs,
       area: v.area,
+      profiles: prof.on && profResult?.lines ? { ...profParams, lines: profResult.lines } : null,
       members: v.members,
-    });
+    }, newLayers);
   }
 
   return (
@@ -235,6 +306,9 @@ function ProjectForm({ lang, t, f, tp, tm, tmap, initial, editing, records, onSu
                   tmap={tmap}
                   crs={v.crs}
                   onCrs={set("crs")}
+                  layers={mapLayers}
+                  profiles={profShown}
+                  apiRef={mapApi}
                 />
               ) : (
                 <div className="gn-placeholder h-[320px]" />
@@ -251,6 +325,87 @@ function ProjectForm({ lang, t, f, tp, tm, tmap, initial, editing, records, onSu
                 </span>
               </Field>
               <span className="text-[12px] text-muted">{f.areaHint}</span>
+            </div>
+          </Panel>
+
+          <Panel title={f.layers.title}>
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-muted">{f.layers.text}</p>
+              <div>
+                <button type="button" className="gn-btn" onClick={() => setImporting(true)}>
+                  ⇪ {f.layers.import}
+                </button>
+              </div>
+              {newLayers.length > 0 && (
+                <ul className="m-0 list-none p-0">
+                  {newLayers.map((l) => (
+                    <li key={l.id} className="flex items-center gap-2 border-t border-divider py-2">
+                      <i className="inline-block h-3 w-3 flex-none rounded-[3px]" style={{ background: l.color }} aria-hidden="true" />
+                      <button type="button" className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left text-text" onClick={() => mapApi.current?.fitLayer(l.id)}>
+                        <b className="break-words">{l.name}</b> <span className="gn-tag">{tmap.formats[l.format]}</span>
+                        <br />
+                        <span className="text-muted">{layerSummary(l, tmap, lang)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="gn-btn w-8 px-0 min-[900px]:min-h-7"
+                        aria-label={`${f.remove}: ${l.name}`}
+                        onClick={() => {
+                          setNewLayers((list) => list.filter((x) => x.id !== l.id));
+                          if (l.image) deleteFile(l.image).catch(() => {});
+                        }}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {newLayers.length > 0 && <span className="text-[12px] text-muted">{editing ? f.layers.savedOnSave : f.layers.savedOnCreate}</span>}
+            </div>
+          </Panel>
+
+          <Panel title={f.profiles.title}>
+            <div className="flex flex-col gap-3">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={prof.on} onChange={(e) => setProf((s) => ({ ...s, on: e.target.checked }))} />
+                <span>{f.profiles.enable}</span>
+              </label>
+              <span className="text-[12px] text-muted">{f.profiles.text}</span>
+              {prof.on && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label={f.profiles.azimuth}>
+                      <input className="gn-input tabular-nums" inputMode="decimal" value={prof.azimuth} onChange={setP("azimuth")} aria-invalid={profResult?.error === "azimuth" || undefined} />
+                    </Field>
+                    <Field label={f.profiles.spacing}>
+                      <input className="gn-input tabular-nums" inputMode="decimal" value={prof.spacing} onChange={setP("spacing")} aria-invalid={profResult?.error === "spacing" || profResult?.error === "tooMany" || undefined} />
+                    </Field>
+                    <Field label={f.profiles.step}>
+                      <input className="gn-input tabular-nums" inputMode="decimal" value={prof.step} onChange={setP("step")} aria-invalid={profResult?.error === "step" || profResult?.error === "tooManyPoints" || undefined} />
+                    </Field>
+                  </div>
+                  <span className="text-[12px] text-muted">{f.profiles.hint}</span>
+                  {!v.area ? (
+                    <p className="m-0 text-muted">{f.profiles.errNoArea}</p>
+                  ) : profResult?.error ? (
+                    <p className="m-0 text-danger" role="alert">
+                      {f.profiles.errors[profResult.error]}
+                    </p>
+                  ) : (
+                    profResult && (
+                      <p className="m-0 rounded-[6px] bg-bg px-2.5 py-1.5 text-[12px]" aria-live="polite">
+                        <b>{fill(f.profiles.summary, { n: profResult.lines.length })}</b>
+                        <span className="text-muted">
+                          {" · "}
+                          {fill(f.profiles.length, { km: new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(profResult.km) })}
+                          {profParams.step > 0 && ` · ${fill(f.profiles.points, { n: profResult.points })}`}
+                        </span>
+                      </p>
+                    )
+                  )}
+                </>
+              )}
             </div>
           </Panel>
 
@@ -345,6 +500,30 @@ function ProjectForm({ lang, t, f, tp, tm, tmap, initial, editing, records, onSu
 
           {editing && <DangerZone f={f} name={initial.name} archived={editing.status === "archived"} onArchive={onArchive} onDelete={onDelete} />}
         </form>
+
+        {importing && (
+          <ImportDialog
+            t={tmap}
+            lang={lang}
+            projects={[editing ?? { id: NEW_ID, name: v.name.trim() || f.newTitle }]}
+            projectTpl={tp.projectTpl}
+            defaultProject={projectId}
+            filterProject={projectId}
+            onClose={() => setImporting(false)}
+            onImport={(layer) => {
+              const id = `new-${Date.now().toString(36)}`;
+              setNewLayers((list) => [
+                { weight: 3, opacity: 100, ...layer, color: layer.color ?? LAYER_COLORS[list.length % LAYER_COLORS.length], visible: layer.format !== "xyz", id },
+                ...list,
+              ]);
+              return id;
+            }}
+            onShow={(id) => {
+              setImporting(false);
+              setTimeout(() => mapApi.current?.fitLayer(id), 50);
+            }}
+          />
+        )}
 
         <aside className="flex w-full flex-none flex-col gap-3 lg:w-[320px]">
           <Panel title={f.preview}>

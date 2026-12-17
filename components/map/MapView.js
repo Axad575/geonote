@@ -7,6 +7,8 @@ import { fill } from "@/lib/i18n/fill";
 import { TYPE_COLORS, coordText, recordPoint, scaleDenominator } from "@/lib/geo";
 import { STANDARD_BASEMAPS, customOf, useBasemap } from "@/lib/basemap-store";
 import { isPersonal, useMapLayers } from "@/lib/map-layers-store";
+import { deleteFile } from "@/lib/file-store";
+import { profileLayers } from "@/lib/profiles";
 import { areaLatLngs } from "@/lib/area";
 import { projectName } from "@/lib/projects";
 import { useProjects } from "@/lib/projects-store";
@@ -92,12 +94,22 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
     [projects, projectId, tp.projectTpl, t.areaLabel]
   );
 
+  // Профили опробования: выбранного проекта или всех видимых (у нескольких — с названием проекта)
+  const profiles = useMemo(
+    () =>
+      projects
+        .filter((p) => p.profiles?.lines?.length && (projectId === "all" || p.id === projectId))
+        .flatMap((p) => profileLayers(p.profiles, t.profileLabels, projectId === "all" ? projectName(p, tp.projectTpl) : "")),
+    [projects, projectId, tp.projectTpl, t.profileLabels]
+  );
+
   // Охват при открытии и смене проекта: точки записей, векторные слои и районы работ
   const fitTo = useMemo(() => {
     const out = located.map((r) => [r.coords.lat, r.coords.lon]);
     for (const tr of tracks) out.push(...tr.line);
     for (const a of areas) out.push(...areaLatLngs(a.geometry));
     for (const l of shownLayers) {
+      if (l.bounds) out.push(...l.bounds); // растр GeoTIFF
       if (!l.data) continue;
       for (const f of l.data.features) {
         const g = f.geometry;
@@ -138,8 +150,9 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
   const onDrop = (e) => {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) setImporting({ file });
+    // Несколько файлов сразу: шейпфайл по частям, скан с world-файлом
+    const files = [...(e.dataTransfer.files ?? [])];
+    if (files.length) setImporting({ file: files });
   };
 
   const selRecord = selected?.kind === "record" ? located.find((r) => r.id === selected.id) : null;
@@ -214,7 +227,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
           }}
           onSelectLayer={(l) => {
             setSelected({ kind: "layer", id: l.id });
-            if (l.data) api.current?.fitLayer(l.id);
+            if (l.data || l.bounds) api.current?.fitLayer(l.id);
           }}
         />
 
@@ -239,6 +252,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
             layers={shownLayers}
             areas={areas}
             tracks={tracks}
+            profiles={profiles}
             selected={selected}
             tool={tool}
             pick={pick}
@@ -370,6 +384,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
                 onZoom={() => api.current?.fitLayer(selLayer.id)}
                 onDelete={() => {
                   remove(selLayer.id);
+                  if (selLayer.image) deleteFile(selLayer.image).catch(() => {});
                   setSelected(null);
                 }}
                 onClose={() => setSelected(null)}
@@ -389,6 +404,7 @@ export function MapView({ lang, t, tr, types, tp, tm }) {
           projectTpl={tp.projectTpl}
           defaultProject={projectId !== "all" ? projectId : projects[0]?.id}
           filterProject={projectId !== "all" ? projectId : null}
+          center={located[0] ? [located[0].coords.lat, located[0].coords.lon] : null}
           onClose={() => setImporting(null)}
           onImport={(layer) => {
             const { id, persisted } = add(layer);

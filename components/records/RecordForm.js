@@ -45,6 +45,7 @@ import { distanceText, useRecordOrStatus } from "./RecordView";
 import { useCoordFormat } from "@/lib/coord-format-store";
 import { coordText } from "@/lib/geo";
 import { fromWgs84, toWgs84 } from "@/lib/datum";
+import { distanceToPicket, findProfile, nearestPicket, picketPoint, picketText, profileLayers } from "@/lib/profiles";
 
 // ---------- Преобразование запись ⇄ поля формы ----------
 
@@ -81,6 +82,9 @@ function toForm(r, lang) {
     // Точка маршрута
     routeId: r.routeId ?? "",
     routePoint: str(r.routePoint),
+    // Профиль опробования проекта и пикет на нём (lib/profiles.js)
+    profileNo: str(r.profileNo),
+    picket: str(r.picket),
     interval: txt(r.interval),
     layers: str(r.layers),
     // Замер
@@ -187,6 +191,8 @@ function fromForm(v) {
     crew: route ? v.crew.trim() : null,
     goal: route ? v.goal.trim() : null,
     weather: route ? v.weather.trim() : null,
+    profileNo: !route && v.profileNo !== "" ? Number(v.profileNo) : null,
+    picket: !route && v.profileNo !== "" && v.picket !== "" ? Number(v.picket) : null,
     routeId: !route && v.routeId ? v.routeId : null,
     routePoint: !route && v.routeId ? num(v.routePoint) : null,
     interval: !route && v.routeId ? v.interval.trim() : null,
@@ -285,6 +291,7 @@ const EMPTY_RECORD = {
 
 export function NewRecordForm(props) {
   const { records, ready, create } = useRecords();
+  const { projects } = useProjects();
   const router = useRouter();
   const params = useSearchParams();
   if (!ready) return <p className="m-0 p-4 text-muted">{props.t.loading}</p>;
@@ -297,7 +304,13 @@ export function NewRecordForm(props) {
   // ?lat=&lon= — точка, поставленная на карте
   const lat = Number(params.get("lat"));
   const lon = Number(params.get("lon"));
-  const coords = params.get("lat") && params.get("lon") && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, acc: null, alt: null } : null;
+  // ?profile=3&picket=12 — запись на пикете профиля опробования: координаты пикета
+  const profileNo = params.get("profile") != null ? Number(params.get("profile")) : null;
+  const picket = params.get("picket") != null ? Number(params.get("picket")) : null;
+  const pk = profileNo != null && picket != null ? picketPoint(projects.find((p) => p.id === project)?.profiles, profileNo, picket) : null;
+  const coords = pk
+    ? { lat: pk[0], lon: pk[1], acc: null, alt: null }
+    : params.get("lat") && params.get("lon") && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, acc: null, alt: null } : null;
   // Новый замер: прибор и склонение — как в прошлом (в поле они почти не меняются)
   const att = type === "attitude" ? attitudeDefaults() : null;
   const initial = toForm(
@@ -309,6 +322,7 @@ export function NewRecordForm(props) {
       project,
       coords,
       ...(route && { routeId: route.id, routePoint: nextPointNo(records, route.id) }),
+      ...(pk && { profileNo, picket }),
     },
     props.lang
   );
@@ -317,7 +331,7 @@ export function NewRecordForm(props) {
       {...props}
       // Next.js сохраняет состояние страницы между переходами — после сохранения
       // номер меняется, и ключ заставляет форму начаться заново, с пустыми полями
-      key={`${id}-${project ?? ""}-${coords ? `${lat},${lon}` : ""}-${route?.id ?? type}`}
+      key={`${id}-${project ?? ""}-${coords ? `${coords.lat},${coords.lon}` : ""}-${route?.id ?? type}-${pk ? `${profileNo}:${picket}` : ""}`}
       id={id}
       initial={initial}
       remembered={Boolean(att)}
@@ -424,7 +438,8 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
 
   function setProject(val) {
     // Маршрут другого проекта к точке не подходит
-    setV((s) => ({ ...s, project: val, ...(s.routeId && others.find((x) => x.id === s.routeId)?.project !== val ? { routeId: "", routePoint: "" } : null) }));
+    // Маршрут и профиль другого проекта к точке не подходят
+    setV((s) => ({ ...s, project: val, profileNo: "", picket: "", ...(s.routeId && others.find((x) => x.id === s.routeId)?.project !== val ? { routeId: "", routePoint: "" } : null) }));
     if (invalid.project) setInvalid((s) => ({ ...s, project: false }));
   }
 
@@ -648,6 +663,27 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
   // Точка вне района работ проекта — только предупреждение, сохранять не мешает
   const area = areas.get(v.project) ?? null;
   const outsideM = area && here && !pointInArea(area.geometry, here.lat, here.lon) ? distanceToAreaM(area.geometry, here.lat, here.lon) : null;
+  // Профили опробования проекта: выбранный пикет, ближайший к точке, отобранные
+  const profiles = currentProject?.profiles?.lines?.length ? currentProject.profiles : null;
+  const pl = tmap.profileLabels;
+  const selProfile = profiles && v.profileNo !== "" ? findProfile(profiles, Number(v.profileNo)) : null;
+  const picketNo = selProfile && v.picket !== "" ? Number(v.picket) : null;
+  const toPicketM = here && picketNo != null ? distanceToPicket(profiles, selProfile.no, picketNo, here.lat, here.lon) : null;
+  const nearest = profiles && here && !selProfile ? nearestPicket(profiles, here.lat, here.lon) : null;
+  // Близко — в пределах половины шага проб (не меньше 25 м)
+  const near = (d) => d <= Math.max(25, (profiles?.step ?? 0) / 2);
+  // Пикеты проекта, уже занятые другими записями ("no:k" → id); мемоизирует React Compiler
+  const takenBy = new Map();
+  for (const x of records) if (x.id !== id && x.project === v.project && x.profileNo != null && x.picket != null) takenBy.set(`${x.profileNo}:${x.picket}`, x.id);
+  const profilesShown = profiles ? profileLayers(profiles, pl, "", new Set(takenBy.keys())) : undefined;
+  function setPicket(no, k, moveTo = false) {
+    setV((s) => ({ ...s, profileNo: no == null ? "" : String(no), picket: k == null ? "" : String(k) }));
+    if (!moveTo) return;
+    const pt = picketPoint(profiles, no, k);
+    // Координаты пикета — в WGS 84
+    if (pt) setV((s) => ({ ...s, lat: pt[0].toFixed(6), lon: pt[1].toFixed(6), datum: "wgs84" }));
+  }
+
   // Соседние станции проекта; сама точка записи — отдельным маркером (pick)
   const neighbours = records.filter((x) => x.project === v.project && x.coords && x.id !== id);
   // Трек на карте: у маршрута — свой (или линия по точкам), у точки — трек её маршрута
@@ -1079,6 +1115,60 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
                 {fill(t.outsideArea, { d: distanceText(outsideM, t, lang) })}
               </p>
             )}
+            {/* Профиль опробования: пикет, на котором отобрана проба */}
+            {!route && profiles && (
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5 border-t border-divider pt-2.5 md:grid-cols-4">
+                <Field label={pl.profileField}>
+                  <Select value={v.profileNo} onChange={(val) => setPicket(val === "" ? null : Number(val), null)}>
+                    <option value="">{pl.none}</option>
+                    {profiles.lines.map((p) => (
+                      <option key={p.no} value={p.no}>
+                        {pl.profile.replace("{n}", p.no)} · {p.m} {pl.m}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {selProfile && (
+                  <Field label={pl.picketField}>
+                    <Select value={v.picket} onChange={(val) => setPicket(selProfile.no, val === "" ? null : Number(val), val !== "" && !here)}>
+                      <option value="">{pl.none}</option>
+                      {selProfile.points.map((_, k) => {
+                        const taken = takenBy.get(`${selProfile.no}:${k}`);
+                        return (
+                          <option key={k} value={k}>
+                            {pl.picket.replace("{k}", k).replace("{m}", k * profiles.step)}
+                            {taken ? ` · ${taken}` : ""}
+                          </option>
+                        );
+                      })}
+                    </Select>
+                  </Field>
+                )}
+                {picketNo != null && (
+                  <div className="col-span-2 flex flex-wrap items-end gap-2">
+                    <button type="button" className="gn-btn" onClick={() => setPicket(selProfile.no, picketNo, true)}>
+                      {pl.moveToPicket}
+                    </button>
+                  </div>
+                )}
+                <div className="col-span-full text-[12px]" aria-live="polite">
+                  {picketNo != null && takenBy.get(`${selProfile.no}:${picketNo}`) && (
+                    <p className="m-0 text-danger">{fill(pl.taken, { id: takenBy.get(`${selProfile.no}:${picketNo}`) })}</p>
+                  )}
+                  {toPicketM != null && !near(toPicketM) && <p className="m-0 text-danger">{fill(pl.far, { d: distanceText(toPicketM, t, lang) })}</p>}
+                  {toPicketM != null && near(toPicketM) && <p className="m-0 text-muted">{fill(pl.onPicket, { d: distanceText(toPicketM, t, lang) })}</p>}
+                  {nearest && near(nearest.d) && (
+                    <p className="m-0 text-muted">
+                      {fill(pl.nearest, { p: picketText(profiles, nearest.no, nearest.k, pl), d: distanceText(nearest.d, t, lang) })}{" "}
+                      <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-link underline" onClick={() => setPicket(nearest.no, nearest.k)}>
+                        {pl.attach}
+                      </button>
+                    </p>
+                  )}
+                  {!selProfile && !(nearest && near(nearest.d)) && <p className="m-0 text-muted">{pl.hint}</p>}
+                </div>
+              </div>
+            )}
             <textarea className="gn-input mt-2.5 h-14 resize-y" aria-label={fl.place} placeholder={route ? rt.placePlaceholder : f.placePlaceholder} {...bind("place")} />
 
             {/* Точка маршрута: привязка к маршруту проекта, номер и описание интервала */}
@@ -1253,6 +1343,7 @@ function RecordForm({ id, lang, t, f, tr, types, tp, tm, tmap, initial, editing,
               area={area}
               pick={here}
               tracks={tracks}
+              profiles={profilesShown}
               pointLabel={mapLabel}
               height={220}
               // Охват меняется при смене проекта и когда точка уходит далеко (> ~1 км)

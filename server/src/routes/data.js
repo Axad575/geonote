@@ -28,9 +28,12 @@ export default async function dataRoutes(app) {
     const user = req.user;
     const workspaces = await workspacesOf(user.id);
     const wsIds = workspaces.map((w) => w.id);
+    // Курсор журнала /sync/changes — читается до данных: всё, что ≤ cursor, в ответе уже есть,
+    // и сайт дальше спрашивает только изменения после него (автообновление)
+    const cursor = Number((await one(`SELECT coalesce(max(seq), 0) AS top FROM sync_changes`)).top);
     const [projects, records, layers, docs, suggestions, state, invitations] = await Promise.all([
       many(`SELECT id, workspace_id, data, updated_at FROM projects WHERE workspace_id = ANY($1) ORDER BY created_at DESC`, [wsIds]),
-      many(`SELECT id, project_id, data FROM records WHERE workspace_id = ANY($1) ORDER BY created_at DESC`, [wsIds]),
+      many(`SELECT id, project_id, data, updated_at FROM records WHERE workspace_id = ANY($1) ORDER BY created_at DESC`, [wsIds]),
       many(
         `SELECT l.id, l.project_id, l.scope, l.data, u.email AS author FROM map_layers l JOIN users u ON u.id = l.owner_id
          WHERE (l.scope = 'project' AND l.workspace_id = ANY($1)) OR (l.scope = 'personal' AND l.owner_id = $2)
@@ -43,11 +46,12 @@ export default async function dataRoutes(app) {
       invitationsOf(user.email),
     ]);
     return {
+      cursor,
       user: publicUser(user),
       workspaces,
       invitations,
       projects: projects.map((p) => ({ ...p.data, id: p.id, workspace: p.workspace_id, updated: relative(p.updated_at) })),
-      records: records.map((r) => ({ ...r.data, id: r.id, project: r.project_id })),
+      records: records.map((r) => ({ ...r.data, id: r.id, project: r.project_id, updatedAt: r.updated_at })),
       layers: layers.map((l) => ({ ...l.data, id: l.id, project: l.project_id, scope: l.scope, author: l.author })),
       library: {
         mine: docs.map((d) => ({ ...d.data, id: d.id, author: user.email })),

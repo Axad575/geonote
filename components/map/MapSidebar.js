@@ -13,6 +13,7 @@ const Swatch = ({ color }) => <i className="inline-block h-3 w-3 flex-none round
 // Подпись слоя: «точек: 24», «линий: 214 · 12,4 км»
 export function layerSummary(layer, t, lang) {
   if (layer.format === "xyz") return t.xyzSummary;
+  if (layer.format === "tif") return fill(t.rasterSummary, { w: layer.px?.[0] ?? "?", h: layer.px?.[1] ?? "?" });
   const s = stats(layer.data);
   const kind = mainKind(s);
   const km = s.lengthKm ? ` · ${s.lengthKm.toFixed(1).replace(".", lang === "en" ? "." : ",")} ${t.km}` : "";

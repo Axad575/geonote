@@ -23,7 +23,11 @@ import { AttitudeInfo, Lithology, MeasureStats, SamplesTable, WellInfo, samplesC
 import { completenessKeys, layoutOf, needsTrueAz, samplesStats, trueAz } from "@/lib/record-types";
 import { useCoordFormat } from "@/lib/coord-format-store";
 import { coordText, dms } from "@/lib/geo";
-import { durationMin, durationText, isRoute, pointLabel, routeLabel, routeLine, routePoints } from "@/lib/routes";
+import { durationMin, durationText, isRoute, pointLabel, routeLabel, routeLine, routeLive, routePoints } from "@/lib/routes";
+import { useAutoRefresh } from "@/lib/api/client";
+import { useNow } from "@/lib/use-now";
+import { LiveBadge, LiveRoutePanel } from "./LiveRoute";
+import { distanceToPicket, picketText, profileLayers, profileProgress } from "@/lib/profiles";
 
 // Расстояние для подписи: 120 м / 1,4 км
 export function distanceText(m, t, lang) {
@@ -88,6 +92,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
   const [cf] = useCoordFormat();
   const nameOf = useMemberName(tm);
   const { records, update } = useRecords();
+  const { projects } = useProjects();
   const areas = useProjectAreas();
   const router = useRouter();
   const projectLabel = useProjectLabel(tp, t);
@@ -97,6 +102,11 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
   const [exporting, setExporting] = useState(false);
   const mapLabel = useCallback((x) => (x.routeId && x.routePoint != null ? `${x.id} · ${pointLabel(x.routePoint, t)}` : x.id), [t]);
   const { r, status } = useRecordOrStatus(id, t, lang);
+  // Live: маршрут идёт сейчас — данные обновляются чаще, на карте — текущее положение
+  const now = useNow(5000);
+  const live = r ? routeLive(r, now) : null;
+  const [follow, setFollow] = useState(true);
+  useAutoRefresh(`live-${id}`, live ? 5000 : 0);
   if (!r) return status;
 
   const f = t.fields;
@@ -132,6 +142,13 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
     order.forEach((x, k) => x.routePoint !== k + 1 && update(x.id, { routePoint: k + 1 }));
   }
   const area = areas.get(r.project) ?? null;
+  // Профиль опробования: пикет записи, расстояние до него, профили на карте
+  const pl = tmap.profileLabels;
+  const profiles = projects.find((p) => p.id === r.project)?.profiles;
+  const hasProfiles = !!profiles?.lines?.length;
+  const onProfile = hasProfiles && r.profileNo != null;
+  const toPicketM = onProfile && r.picket != null && r.coords ? distanceToPicket(profiles, r.profileNo, r.picket, r.coords.lat, r.coords.lon) : null;
+  const profilesShown = hasProfiles ? profileLayers(profiles, pl, "", profileProgress(profiles, sameProject).done) : undefined;
   const outsideM = area && r.coords && !pointInArea(area.geometry, r.coords.lat, r.coords.lon) ? distanceToAreaM(area.geometry, r.coords.lat, r.coords.lon) : null;
 
   // ---------- Разделы по типу записи (lib/record-types LAYOUT) ----------
@@ -289,6 +306,7 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
             <h1 className="m-0 text-xl font-semibold">{r.id}</h1>
             <Tag tone="accent">{types[r.type]}</Tag>
             {route && r.routeNo && <Tag>{r.routeNo}</Tag>}
+            {live && <LiveBadge live={live} t={t} />}
             {parent && (
               <Link href={`/${lang}/records/${parent.id}`} className="gn-tag hover:no-underline">
                 {routeLabel(parent)} · {pointLabel(r.routePoint, t)}
@@ -382,6 +400,16 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
               <Def label={f.place} wide>
                 {txt(r.place)}
               </Def>
+              {onProfile && (
+                <Def label={pl.profileField} wide>
+                  {picketText(profiles, r.profileNo, r.picket, pl)}
+                  {toPicketM != null && (
+                    <span className={`block text-[12px] font-normal ${toPicketM > Math.max(25, profiles.step / 2) ? "text-danger" : "text-muted"}`}>
+                      {fill(pl.fromPicket, { d: distanceText(toPicketM, t, lang) })}
+                    </span>
+                  )}
+                </Def>
+              )}
               {parent && (
                 <>
                   <Def label={rt.partOf}>
@@ -469,8 +497,11 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
                 area={area}
                 highlight={route ? null : r.id}
                 tracks={tracks}
+                profiles={profilesShown}
                 pointLabel={mapLabel}
-                height={route ? 240 : 200}
+                live={live?.pos ? { ...live.pos, state: live.state, label: routeLabel(r) } : null}
+                follow={Boolean(live) && follow}
+                height={route ? (live ? 320 : 240) : 200}
                 fitKey={r.id}
                 labels={miniLabels(tmap, t.mapAria)}
                 onSelect={(rid) => rid !== r.id && router.push(`/${lang}/records/${rid}`)}
@@ -488,6 +519,8 @@ export function RecordView({ id, lang, t, tr, types, tp, tm, tmap, tlib, tx }) {
               </p>
             )}
           </Panel>
+
+          {live && <LiveRoutePanel r={r} live={live} points={points} t={t} lang={lang} cf={cf} follow={follow} setFollow={setFollow} />}
 
           {route && (
             <Panel title={rt.stats}>
