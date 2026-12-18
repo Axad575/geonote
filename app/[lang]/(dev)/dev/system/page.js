@@ -1,4 +1,5 @@
 import { DevTopbar } from "@/components/dev/DevTopbar";
+import { DevSystemLive } from "@/components/dev/DevLive";
 import { serviceTone, StatusTag } from "@/components/dev/Status";
 import { Panel, Row } from "@/components/ui/Panel";
 import { devBackups, devErrors, devServices, devSync } from "@/lib/dev-data";
@@ -13,6 +14,15 @@ export default async function DevSystemPage() {
   const lang = await getLocale();
   const dict = await getDictionary();
   const t = dict.dev.system;
+  if (process.env.GN_API_URL) {
+    return (
+      <>
+        <DevTopbar lang={lang} title={t.title} dict={dict} />
+        <DevSystemLive lang={lang} t={t} tl={dict.dev.live} status={dict.dev.serviceStatus} />
+      </>
+    );
+  }
+
   const dt = (iso, withTime = true) =>
     new Date(iso).toLocaleString(lang, withTime ? { dateStyle: "short", timeStyle: "short" } : { dateStyle: "short" });
 

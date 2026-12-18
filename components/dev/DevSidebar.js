@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoMark } from "@/components/Logo";
+import { API_MODE } from "@/lib/api/client";
 import { signOut } from "@/lib/auth-actions";
 
 // Разделы консоли. ready: false — раздел появится вместе с бэкендом
@@ -16,7 +17,7 @@ const SECTIONS = [
   { id: "tickets", path: "/tickets" },
   { id: "billing", path: "/billing", ready: false },
   { id: "system", path: "/system" },
-  { id: "audit", path: "/audit", ready: false },
+  { id: "audit", path: "/audit", ready: API_MODE },
   { id: "news", path: "/news", ready: false },
 ];
 

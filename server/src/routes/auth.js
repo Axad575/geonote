@@ -53,9 +53,11 @@ export default async function authRoutes(app) {
     const user = await one(`SELECT * FROM users WHERE email = $1`, [email]);
     // Одинаковый ответ для «нет такого» и «неверный пароль»
     if (!user || !(await checkPassword(String(req.body?.password ?? ""), user.password_hash))) fail(401, "bad_credentials");
-    // Роль разработчика — по списку GN_DEVELOPER_EMAILS, обновляется при каждом входе
-    const role = roleForEmail(email);
-    await q(`UPDATE users SET last_login_at = now(), role = $2 WHERE id = $1`, [user.id, role]);
+    // После проверки пароля: посторонний не узнает, что аккаунт заблокирован
+    if (user.blocked_at) fail(403, "blocked");
+    // Почта из GN_DEVELOPER_EMAILS — всегда разработчик; остальным роль выдают в консоли
+    const role = roleForEmail(email) === "developer" ? "developer" : user.role;
+    await q(`UPDATE users SET last_login_at = now(), last_seen_at = now(), role = $2 WHERE id = $1`, [user.id, role]);
     const token = await createSession(user.id);
     return { token, user: publicUser({ ...user, role }) };
   });

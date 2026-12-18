@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { DevTopbar } from "@/components/dev/DevTopbar";
 import { DevProjectView } from "@/components/dev/DevProjectView";
+import { DevProjectLive } from "@/components/dev/DevLive";
 import { DevMapProviders } from "@/components/dev/DevMapProviders";
 import { demoMapLayers, projects, records } from "@/lib/demo-data";
 import { devMemberUser, devProjectOrg } from "@/lib/dev-data";
@@ -26,6 +27,25 @@ const sizeLabel = (kb, units, lang) => {
 
 // Данные проекта на нужном языке — всё готовится здесь, клиенту уходит только нужное
 async function DevProjectBody({ id, lang, dict }) {
+  if (process.env.GN_API_URL) {
+    const { dev, projects: tp, project, records: tr, map, home } = dict;
+    return (
+      <DevMapProviders lang={lang} live>
+        <DevProjectLive
+          id={id}
+          lang={lang}
+          dict={{
+            dev: { projects: dev.projects, live: dev.live, orgs: { personal: dev.orgs.personal } },
+            projects: tp,
+            project,
+            records: tr,
+            map,
+            home: { recordTypesShort: home.recordTypesShort },
+          }}
+        />
+      </DevMapProviders>
+    );
+  }
   const p = projects.find((x) => x.id === id);
   if (!p) notFound();
   const tpr = dict.project;

@@ -22,7 +22,7 @@ export default async function DevLibraryPage() {
 
   return (
     <>
-      <DevTopbar lang={lang} title={dict.dev.library.title} dict={dict} />
+      <DevTopbar lang={lang} title={dict.dev.library.title} dict={dict} demo />
       <DevLibraryView lang={lang} t={dict.dev.library} tl={dict.library} docs={docs} suggestions={suggestions} />
     </>
   );

@@ -44,7 +44,8 @@
       "photos": "5 photos",
       "scale": "200 m"
     },
-    "errCredentials": "Wrong email or password."
+    "errCredentials": "Wrong email or password.",
+    "errBlocked": "This account is blocked. Contact support."
   },
   "register": {
     "pageTitle": "Sign up",
@@ -2402,6 +2403,130 @@
       "status": "Status",
       "priority": "Priority",
       "replyPlaceholder": "Reply to the user…"
+    },
+    "live": {
+      "loading": "Loading…",
+      "failed": "Couldn't load data from the server.",
+      "retry": "Try again",
+      "allGood": "All good",
+      "sessions": "Sessions",
+      "blockedReason": "Reason",
+      "self": "This is your account. Another developer can change it.",
+      "fixedRole": "The role is set in the server settings (GN_DEVELOPER_EMAILS).",
+      "never": "never",
+      "cancel": "Cancel",
+      "close": "Close",
+      "reason": "Reason (saved to the audit log)",
+      "reasonShort": "Enter a reason of at least 3 characters.",
+      "units": {
+        "b": "B",
+        "kb": "KB",
+        "mb": "MB",
+        "gb": "GB"
+      },
+      "attention": {
+        "usersBlocked": "Blocked users: {n}",
+        "orgsSuspended": "Suspended organizations: {n}",
+        "suggestions": "Library items awaiting review: {n}",
+        "disk": "{n} left on the server disk"
+      },
+      "actions": {
+        "block": {
+          "title": "Block {name}?",
+          "text": "All sessions end and sign-in is refused. Unsent records on the phone are kept.",
+          "confirm": "Block"
+        },
+        "unblock": {
+          "title": "Unblock {name}?",
+          "text": "The user will be able to sign in again.",
+          "confirm": "Unblock"
+        },
+        "endSessions": {
+          "title": "End sessions for {name}?",
+          "text": "The user will have to sign in again on the site and in the app.",
+          "confirm": "End sessions"
+        },
+        "grant": {
+          "button": "Make developer",
+          "title": "Make {name} a developer?",
+          "text": "This opens the whole console with every user's data. On the site, developers work only in the console and no longer see their own projects there.",
+          "confirm": "Grant role"
+        },
+        "revoke": {
+          "button": "Remove developer role",
+          "title": "Remove the developer role from {name}?",
+          "text": "Console access closes and all sessions end.",
+          "confirm": "Remove role"
+        },
+        "impersonate": {
+          "button": "Sign in as user",
+          "title": "Sign in as {name}?",
+          "text": "The site opens as the user sees it. Read only, for up to an hour. The sign-in is logged.",
+          "confirm": "Sign in"
+        },
+        "suspend": {
+          "title": "Suspend “{name}”?",
+          "text": "Members can view projects and records but not change them. No data is deleted.",
+          "confirm": "Suspend"
+        },
+        "resume": {
+          "title": "Resume “{name}”?",
+          "text": "Members can work with projects and records again.",
+          "confirm": "Resume"
+        }
+      },
+      "errors": {
+        "is_developer": "This is a developer. Remove the role first.",
+        "self": "You can't do this to your own account.",
+        "fixed_role": "The role is set in the server settings.",
+        "blocked": "The user is blocked.",
+        "other": "That didn't work ({code}). Refresh the page and try again."
+      },
+      "system": {
+        "api": "API",
+        "database": "Database",
+        "server": "Server",
+        "uptime": "uptime",
+        "memory": "memory",
+        "version": "version",
+        "ping": "response",
+        "connections": "connections",
+        "size": "size",
+        "migration": "migration",
+        "disk": "disk",
+        "of": "{used} of {total}",
+        "sync": "Sync in the last 24 h",
+        "changes": "Changes",
+        "clients": "Devices",
+        "last": "Last change",
+        "sessions": "Active sessions",
+        "errors": "Internal errors since start",
+        "noErrors": "No errors"
+      },
+      "audit": {
+        "title": "Audit log",
+        "search": "Who, target, reason",
+        "anyAction": "All actions",
+        "empty": "No entries yet",
+        "demo": "The log is kept only when working with the server.",
+        "cols": {
+          "at": "When",
+          "actor": "Who",
+          "action": "Action",
+          "target": "Target",
+          "reason": "Reason"
+        },
+        "actions": {
+          "user.block": "Block",
+          "user.unblock": "Unblock",
+          "user.end_sessions": "End sessions",
+          "user.grant_developer": "Grant developer role",
+          "user.revoke_developer": "Remove developer role",
+          "user.impersonate": "Sign in as user",
+          "org.suspend": "Suspend organization",
+          "org.resume": "Resume organization"
+        }
+      }
     }
   },
   "export": {
@@ -2696,5 +2821,11 @@
     "drafts": "Drafts on this device",
     "guest": "Guest",
     "tgUser": "Telegram: {name}"
+  },
+  "access": {
+    "viewingAs": "Viewing as {email} · read only",
+    "back": "Back to console",
+    "notSaved": "Change not saved: only viewing is available right now.",
+    "suspended": "This organization is suspended: records can be viewed but not changed."
   }
 }

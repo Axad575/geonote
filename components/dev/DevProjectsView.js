@@ -67,7 +67,7 @@ export function DevProjectsView({ lang, t, tp, projects, orgs }) {
                     <b>{p.name}</b>
                     <br />
                     <span className="text-muted">
-                      {p.id} · {tp.categories[p.category]}
+                      {[p.id, tp.categories[p.category]].filter(Boolean).join(" · ")}
                     </span>
                   </td>
                   <td>{p.orgName}</td>

@@ -1,5 +1,7 @@
 // Сквозная проверка API на запущенном сервере: npm run smoke [-- http://адрес:порт]
 // Создаёт двух пользователей с уникальной почтой и проходит основные сценарии.
+// Консоль разработчика проверяется, если заданы SMOKE_DEV_EMAIL (почта из
+// GN_DEVELOPER_EMAILS) и SMOKE_DEV_PASSWORD; такого аккаунта нет — он будет создан.
 const BASE = (process.argv[2] || process.env.API_URL || "http://localhost:4000").replace(/\/$/, "");
 const tag = Date.now().toString(36);
 let failed = 0;
@@ -237,6 +239,122 @@ check("sync: исключённый участник не видит прост�
 r = await call(A, "DELETE", `/projects/${project}`);
 r = await call(A, "GET", `/bootstrap`);
 check("удаление проекта убирает его записи", !r.data.records.some((x) => x.project === project));
+
+// ---------- Консоль разработчика (/admin) ----------
+for (const p of ["overview", "users", "organizations", "projects", "system", "audit"]) {
+  r = await call(A, "GET", `/admin/${p}`);
+  check(`admin: ${p} закрыт для обычного пользователя → 403`, r.status === 403);
+}
+const devEmail = process.env.SMOKE_DEV_EMAIL;
+if (!devEmail) console.log("– консоль разработчика пропущена: SMOKE_DEV_EMAIL не задан");
+else {
+  const cred = { email: devEmail, password: process.env.SMOKE_DEV_PASSWORD, name: "Разработчик" };
+  r = await call(null, "POST", "/auth/login", cred);
+  if (r.status === 401) r = await call(null, "POST", "/auth/register", cred);
+  const D = r.data.token;
+  check("admin: вход разработчика", r.data.user?.role === "developer", JSON.stringify(r.data));
+  const reason = "проверка smoke";
+
+  r = await call(D, "GET", "/admin/overview");
+  check("admin: обзор", r.data.counts?.users >= 3 && r.data.newUsers.length === 90 && r.data.records.length === 14 && r.data.newUsers.at(-1).n >= 3, JSON.stringify(r.data).slice(0, 400));
+  r = await call(D, "GET", "/admin/system");
+  check("admin: система", r.data.db?.bytes > 0 && r.data.db.migration.name >= "005" && Array.isArray(r.data.errors), JSON.stringify(r.data));
+  r = await call(D, "GET", "/admin/users");
+  const uOf = (email) => r.data.users.find((u) => u.email === email);
+  const bobId = uOf(bob.email)?.id, aliceId = uOf(alice.email)?.id, devId = uOf(devEmail)?.id;
+  check("admin: пользователи с организациями, без хеша пароля", uOf(bob.email)?.orgs.some((o) => o.id === org && o.role === "viewer") && !JSON.stringify(r.data).includes("scrypt"));
+  check("admin: роль из списка помечена", uOf(devEmail)?.fixedRole === true && uOf(bob.email)?.fixedRole === false);
+  r = await call(D, "GET", "/admin/projects");
+  check("admin: проекты", r.data.projects.some((p) => p.id === sp && p.org.id === so && p.recordCount === 1), JSON.stringify(r.data.projects[0]));
+  r = await call(D, "GET", `/admin/projects/${sp}`);
+  check("admin: проект с записями", r.data.records?.length === 1 && r.data.project.org.owner === alice.email);
+
+  // Организация: приостановка — только чтение
+  const suspend = (verb, body) => call(D, "POST", `/admin/organizations/${so}/${verb}`, body);
+  r = await suspend("suspend", {});
+  check("admin: без причины → 400", r.status === 400 && r.data.error === "reason_required");
+  r = await suspend("suspend", { reason });
+  check("admin: организация приостановлена", r.status === 200, JSON.stringify(r.data));
+  r = await call(A, "PUT", "/records/GN-0001", { project: sp, measurements: [] });
+  check("приостановлена: запись → 403", r.status === 403 && r.data.error === "workspace_suspended");
+  r = await push(A, [{ opId: `s1-${tag}`, entity: "record", op: "upsert", id: "GN-0001", data: { project: sp, measurements: [] } }]);
+  check("приостановлена: sync/push → error", r.data.results[0].error === "workspace_suspended");
+  r = await call(A, "PUT", `/files/sf-${tag}?workspace=${so}`, bytes, bin);
+  check("приостановлена: файл → 403", r.status === 403);
+  r = await call(A, "DELETE", `/workspaces/${so}`);
+  check("приостановлена: владелец не удаляет и не теряет её", r.status === 403);
+  r = await call(A, "GET", "/bootstrap");
+  check("приостановлена: данные читаются", r.data.projects.some((p) => p.id === sp) && r.data.workspaces.find((w) => w.id === so)?.suspended === true);
+  r = await suspend("resume", {});
+  r = await call(A, "PUT", "/records/GN-0001", { project: sp, measurements: [] });
+  check("возобновлена: запись снова работает", r.status === 200);
+
+  // «Войти как»
+  const user = (id, verb, body) => call(D, "POST", `/admin/users/${id}/${verb}`, body);
+  r = await user(bobId, "impersonate", {});
+  check("войти как: без причины → 400", r.status === 400);
+  r = await user(devId, "impersonate", { reason });
+  check("войти как: сам в себя нельзя", r.status === 409);
+  r = await user(bobId, "impersonate", { reason });
+  const I = r.data.token;
+  check("войти как: сеанс открыт", r.status === 200 && I);
+  r = await call(I, "GET", "/bootstrap");
+  check("войти как: видны данные пользователя", r.data.user?.email === bob.email);
+  r = await call(I, "PATCH", "/me", { name: "Взлом" });
+  check("войти как: изменения запрещены", r.status === 403 && r.data.error === "impersonation_read_only");
+  r = await call(I, "POST", "/sync/push", { clientId: "x", ops: [] });
+  check("войти как: sync/push запрещён", r.status === 403);
+  r = await call(I, "POST", "/auth/logout");
+  check("войти как: выход", r.status === 200 && (await call(I, "GET", "/me")).status === 401);
+
+  // Роль
+  r = await user(bobId, "role", { role: "developer", reason });
+  check("роль: выдана", r.status === 200 && (await call(B, "GET", "/admin/overview")).status === 200);
+  r = await user(bobId, "block", { reason });
+  check("разработчика нельзя заблокировать", r.status === 409 && r.data.error === "is_developer");
+  r = await call(null, "POST", "/auth/login", bob);
+  const B2 = r.data.token;
+  check("роль: сохраняется после нового входа", r.data.user.role === "developer");
+  r = await call(B2, "POST", `/admin/users/${devId}/role`, { role: "user", reason });
+  check("роль: из GN_DEVELOPER_EMAILS не снять", r.status === 409 && r.data.error === "fixed_role");
+  r = await call(B2, "POST", `/admin/users/${aliceId}/impersonate`, { reason });
+  const I2 = r.data.token;
+  r = await user(bobId, "role", { role: "user", reason });
+  check("роль: снята, сеансы завершены", r.status === 200 && (await call(B2, "GET", "/me")).status === 401);
+  check("роль: снята — его сеанс «войти как» тоже", (await call(I2, "GET", "/me")).status === 401);
+  r = await call(null, "POST", "/auth/login", bob);
+  const B3 = r.data.token;
+  check("роль: после входа — обычный пользователь", r.data.user.role === "user");
+
+  // Блокировка
+  r = await user(devId, "block", { reason });
+  check("блокировка: себя нельзя", r.status === 409);
+  r = await user(bobId, "block", { reason });
+  check("блокировка: сеанс завершён", r.status === 200 && (await call(B3, "GET", "/me")).status === 401);
+  r = await call(null, "POST", "/auth/login", bob);
+  check("блокировка: вход → 403 blocked", r.status === 403 && r.data.error === "blocked");
+  r = await call(null, "POST", "/auth/login", { ...bob, password: "wrong123" });
+  check("блокировка: с неверным паролем не раскрывается", r.status === 401);
+  r = await user(bobId, "impersonate", { reason });
+  check("блокировка: войти как нельзя", r.status === 409);
+  r = await user(bobId, "unblock", {});
+  r = await call(null, "POST", "/auth/login", bob);
+  check("разблокировка: вход работает", r.status === 200);
+  const B4 = r.data.token;
+  r = await user(bobId, "end-sessions", {});
+  check("завершить сеансы", r.data.sessions === 1 && (await call(B4, "GET", "/me")).status === 401, JSON.stringify(r.data));
+  r = await user("нет-такого", "block", { reason });
+  check("неизвестный пользователь → 404", r.status === 404);
+
+  r = await call(D, "GET", "/admin/audit");
+  const acts = r.data.entries.filter((e) => e.entityId === bobId || e.entityId === so).map((e) => e.action).reverse().join();
+  check(
+    "журнал: все действия по порядку, отказы не записаны",
+    acts === "org.suspend,org.resume,user.impersonate,user.grant_developer,user.revoke_developer,user.block,user.unblock,user.end_sessions",
+    acts
+  );
+  check("журнал: автор и причина", r.data.entries.some((e) => e.action === "user.block" && e.entityId === bobId && e.actor === devEmail && e.reason === reason));
+}
 
 r = await call(A, "POST", "/auth/logout");
 r = await call(A, "GET", "/me");

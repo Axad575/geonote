@@ -75,7 +75,7 @@ export async function proxy(request) {
   if (AUTH_PAGES.includes(page)) return redirectTo(homeFor(session.role, segment));
 
   // Консоль разработчика — только для роли developer, а разработчик
-  // работает только в консоли (вход «как пользователь» — позже, с журналом аудита)
+  // работает только в консоли. «Войти как» — это сессия с ролью user (startImpersonation)
   const isDev = session.role === ROLES.developer;
   if (page === "dev" && !isDev) return redirectTo(`/${segment}`);
   if (page !== "dev" && page !== MOBILE_PAGE && page !== TMA_PAGE && page !== DOWNLOAD_PAGE && isDev) return redirectTo(homeFor(session.role, segment));

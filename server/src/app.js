@@ -3,6 +3,7 @@ import { HttpError } from "./access.js";
 import { userByToken } from "./auth.js";
 import { config } from "./config.js";
 import { one } from "./db.js";
+import { rememberError } from "./errors-log.js";
 import adminRoutes from "./routes/admin.js";
 import authRoutes from "./routes/auth.js";
 import dataRoutes from "./routes/data.js";
@@ -25,6 +26,7 @@ export function buildApp(opts = {}) {
     if (err.validation || err.statusCode === 400) return reply.code(400).send({ error: "bad_request", message: err.message });
     if (err.statusCode === 413 || err.code === "FST_ERR_CTP_BODY_TOO_LARGE") return reply.code(413).send({ error: "too_large" });
     req.log.error(err);
+    rememberError(req, err);
     return reply.code(500).send({ error: "internal" });
   });
 
@@ -41,6 +43,10 @@ export function buildApp(opts = {}) {
         const m = /^Bearer (.+)$/.exec(req.headers.authorization ?? "");
         const user = m ? await userByToken(m[1]) : null;
         if (!user) throw new HttpError(401, "unauthorized");
+        // «Войти как» — только просмотр: от чужого имени ничего не меняется
+        if (user.impersonated_by && !["GET", "HEAD"].includes(req.method) && req.routeOptions.url !== "/v1/auth/logout") {
+          throw new HttpError(403, "impersonation_read_only");
+        }
         req.user = user;
         req.token = m[1];
       });

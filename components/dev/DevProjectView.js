@@ -36,13 +36,11 @@ export function DevProjectView({ lang, p, t, tp, tpr, td, types, tmap }) {
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="m-0 text-xl font-semibold">{p.name}</h1>
           <StatusTag tone={STATUS_TONE[p.status]}>{tp.statuses[p.status]}</StatusTag>
-          <span className="gn-tag">{tp.priorities[p.priority]}</span>
+          {p.priority && <span className="gn-tag">{tp.priorities[p.priority]}</span>}
           <span className="ml-auto text-muted">{td.readOnly}</span>
         </div>
         <p className="m-0 mt-1 text-muted">
-          {p.id} ·{" "}
-          {p.orgName} · {tp.categories[p.category]} ·{" "}
-          {fill(tp.updated, { when: p.updatedLabel })}
+          {[p.id, p.orgName, tp.categories[p.category], fill(tp.updated, { when: p.updatedLabel })].filter(Boolean).join(" · ")}
         </p>
         <Tabs
           items={TABS.map((id) => ({ id, label: tpr.tabs[id], count: counts[id] }))}

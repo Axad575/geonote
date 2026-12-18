@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { DevTopbar } from "@/components/dev/DevTopbar";
+import { DevOverviewLive } from "@/components/dev/DevLive";
+import { Stat } from "@/components/dev/Stat";
 import { Bars, RangeBars } from "@/components/dev/Bars";
 import { serviceTone, StatusTag } from "@/components/dev/Status";
 import { Panel } from "@/components/ui/Panel";
@@ -11,20 +13,19 @@ export async function generateMetadata() {
   return { title: dict.dev.overview.title };
 }
 
-function Stat({ label, value, note }) {
-  return (
-    <section className="gn-panel flex-1 p-3">
-      <span className="text-muted">{label}</span>
-      <div className="text-2xl font-semibold">{value}</div>
-      <span className="text-muted">{note}</span>
-    </section>
-  );
-}
-
 export default async function DevOverviewPage() {
   const lang = await getLocale();
   const dict = await getDictionary();
   const t = dict.dev.overview;
+  if (process.env.GN_API_URL) {
+    return (
+      <>
+        <DevTopbar lang={lang} title={t.title} dict={dict} />
+        <DevOverviewLive lang={lang} t={t} tl={dict.dev.live} />
+      </>
+    );
+  }
+
   const n = new Intl.NumberFormat(lang);
   const orgName = (id) => devOrgs.find((o) => o.id === id)?.name ?? id;
 

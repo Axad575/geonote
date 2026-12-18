@@ -19,7 +19,8 @@ export function Modal({ title, closeLabel, onClose, children, footer, width = 64
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
-    box.current?.focus();
+    // Поле с autoFocus внутри диалога уже получило фокус — не отбираем
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (

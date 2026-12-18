@@ -10,9 +10,14 @@ import { StatusTag } from "./Status";
 const TABS = ["all", "active", "trial", "suspended", "deleted"];
 const STATUS_TONE = { active: "ok", trial: "warn", suspended: "bad", deleted: "muted" };
 
-// orgs — демо-организации; owners — { id: { name, email } }; t — dict.dev.orgs
-export function OrgsView({ lang, t, orgs: initial, owners }) {
-  const [orgs, setOrgs] = useState(initial);
+// orgs — организации; owners — { id: { name, email } }; t — dict.dev.orgs.
+// С onAction (режим сервера) — onAction("suspend" | "resume", организация). Подписок, корзины
+// и списка регионов на сервере пока нет — эти столбцы, действия и фильтры скрыты.
+export function OrgsView({ lang, t, orgs: initial, owners, onAction }) {
+  const live = Boolean(onAction);
+  const [demoOrgs, setOrgs] = useState(initial);
+  const orgs = live ? initial : demoOrgs;
+  const tabs = live ? ["all", "active", "suspended"] : TABS;
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [plan, setPlan] = useState("");
@@ -33,6 +38,10 @@ export function OrgsView({ lang, t, orgs: initial, owners }) {
   const setStatus = (id, status) => setOrgs((list) => list.map((o) => (o.id === id ? { ...o, status } : o)));
 
   const actions = (o) => {
+    if (live) {
+      const kind = o.status === "suspended" ? "resume" : "suspend";
+      return [{ label: t.menu[kind], danger: kind === "suspend", onClick: () => onAction(kind, o) }];
+    }
     if (o.status === "deleted") return [{ label: t.menu.restore, onClick: () => setStatus(o.id, "active") }];
     return [
       o.status === "suspended"
@@ -59,24 +68,28 @@ export function OrgsView({ lang, t, orgs: initial, owners }) {
             </>
           }
         />
-        <Tabs items={TABS.map((id) => ({ id, label: t.tabs[id], count: count(id) }))} value={tab} onChange={setTab} label={t.title} />
+        <Tabs items={tabs.map((id) => ({ id, label: t.tabs[id], count: count(id) }))} value={tab} onChange={setTab} label={t.title} />
       </div>
 
       <section className="gn-panel">
         <div className="flex flex-wrap items-center gap-2 p-3">
           <SearchInput label={t.search} value={query} onChange={setQuery} className="w-[260px]" />
-          <FilterSelect
-            label={t.cols.plan}
-            value={plan}
-            onChange={setPlan}
-            options={[{ value: "", label: t.anyPlan }, ...Object.entries(t.plans).map(([value, label]) => ({ value, label }))]}
-          />
-          <FilterSelect
-            label={t.anyRegion}
-            value={region}
-            onChange={setRegion}
-            options={[{ value: "", label: t.anyRegion }, ...Object.entries(t.regions).map(([value, label]) => ({ value, label }))]}
-          />
+          {!live && (
+            <>
+              <FilterSelect
+                label={t.cols.plan}
+                value={plan}
+                onChange={setPlan}
+                options={[{ value: "", label: t.anyPlan }, ...Object.entries(t.plans).map(([value, label]) => ({ value, label }))]}
+              />
+              <FilterSelect
+                label={t.anyRegion}
+                value={region}
+                onChange={setRegion}
+                options={[{ value: "", label: t.anyRegion }, ...Object.entries(t.regions).map(([value, label]) => ({ value, label }))]}
+              />
+            </>
+          )}
           <span className="ml-auto text-muted">{fill(t.shown, { n: visible.length, total: count(tab) })}</span>
         </div>
 
@@ -88,12 +101,12 @@ export function OrgsView({ lang, t, orgs: initial, owners }) {
               <tr>
                 <th>{t.cols.org}</th>
                 <th>{t.cols.owner}</th>
-                <th>{t.cols.plan}</th>
+                {!live && <th>{t.cols.plan}</th>}
                 <th className="text-right max-xl:hidden">{t.cols.members}</th>
                 <th className="text-right max-xl:hidden">{t.cols.projects}</th>
                 <th className="text-right max-xl:hidden">{t.cols.records}</th>
                 <th className="text-right">{t.cols.storage}</th>
-                <th>{t.cols.until}</th>
+                {!live && <th>{t.cols.until}</th>}
                 <th>{t.cols.status}</th>
                 <th>
                   <span className="sr-only">{t.actions}</span>
@@ -107,7 +120,7 @@ export function OrgsView({ lang, t, orgs: initial, owners }) {
                     <b>{nameOf(o)}</b>
                     <br />
                     <span className="text-muted">
-                      {o.id} · {t.regions[o.region]}
+                      {[o.id, live ? o.region : t.regions[o.region]].filter(Boolean).join(" · ")}
                     </span>
                   </td>
                   <td>
@@ -115,16 +128,19 @@ export function OrgsView({ lang, t, orgs: initial, owners }) {
                     <br />
                     <span className="text-muted">{owners[o.owner]?.email}</span>
                   </td>
-                  <td>
-                    <span className="gn-tag">{t.plans[o.plan]}</span>
-                  </td>
+                  {!live && (
+                    <td>
+                      <span className="gn-tag">{t.plans[o.plan]}</span>
+                    </td>
+                  )}
                   <td className="text-right tabular-nums max-xl:hidden">{n.format(o.members)}</td>
                   <td className="text-right tabular-nums max-xl:hidden">{n.format(o.projects)}</td>
                   <td className="text-right tabular-nums max-xl:hidden">{n.format(o.records)}</td>
-                  <td className="text-right tabular-nums whitespace-nowrap">{t.gb.replace("{n}", n.format(o.storageGb))}</td>
-                  <td className="whitespace-nowrap">{date(o.until)}</td>
+                  <td className="text-right tabular-nums whitespace-nowrap">{o.sizeLabel ?? t.gb.replace("{n}", n.format(o.storageGb))}</td>
+                  {!live && <td className="whitespace-nowrap">{date(o.until)}</td>}
                   <td>
                     <StatusTag tone={STATUS_TONE[o.status]}>{t.statuses[o.status]}</StatusTag>
+                    {o.reason && <span className="block text-muted">{o.reason}</span>}
                   </td>
                   <td className="w-12">
                     <RowMenu label={t.actions} items={actions(o)} />

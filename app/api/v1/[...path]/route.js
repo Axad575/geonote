@@ -1,4 +1,5 @@
-import { SESSION_COOKIE, verifySession } from "@/lib/session";
+import { NextResponse } from "next/server";
+import { SESSION_COOKIE, sessionCookieOptions, signSession, verifySession } from "@/lib/session";
 
 // Прокси к geonote-api: браузер ходит на тот же адрес (/api/v1/…), а токен API лежит
 // в подписанной httpOnly-cookie сессии и в JavaScript страницы не попадает.
@@ -14,6 +15,8 @@ async function forward(request, { params }) {
   if (!session?.token) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   const { path } = await params;
+  // Токен «войти как» не должен попасть в JavaScript страницы — только startImpersonation
+  if (path[0] === "admin" && path.at(-1) === "impersonate") return Response.json({ error: "not_found" }, { status: 404 });
   const url = `${base.replace(/\/$/, "")}/v1/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`;
   const headers = { authorization: `Bearer ${session.token}` };
   for (const h of PASS_REQUEST) {
@@ -42,8 +45,13 @@ async function forward(request, { params }) {
   }
   // Токен отозван или истёк на сервере — стираем cookie, иначе proxy.js считал бы
   // пользователя вошедшим и не пускал на страницу входа
-  if (res.status === 401) out.append("set-cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`);
-  return new Response(res.body, { status: res.status, headers: out });
+  if (res.status === 401 && !session.impersonator) out.append("set-cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`);
+  const reply = new NextResponse(res.body, { status: res.status, headers: out });
+  // Истёк сеанс «войти как» — возвращаем разработчика в его собственную сессию
+  if (res.status === 401 && session.impersonator) {
+    reply.cookies.set(SESSION_COOKIE, await signSession(session.impersonator), sessionCookieOptions);
+  }
+  return reply;
 }
 
 export { forward as GET, forward as POST, forward as PUT, forward as PATCH, forward as DELETE };

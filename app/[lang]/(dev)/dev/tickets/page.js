@@ -34,7 +34,7 @@ export default async function DevTicketsPage() {
 
   return (
     <>
-      <DevTopbar lang={lang} title={dict.dev.tickets.title} dict={dict} />
+      <DevTopbar lang={lang} title={dict.dev.tickets.title} dict={dict} demo />
       <DevTicketsView t={dict.dev.tickets} tt={dict.tickets} tickets={all} />
     </>
   );

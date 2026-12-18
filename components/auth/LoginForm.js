@@ -35,7 +35,7 @@ export function LoginForm({ lang, t }) {
       // В режиме сервера пароль проверяет geonote-api; в демо — вход с любым паролем,
       // роль (пользователь или разработчик) — по списку разработчиков
       const res = await signIn(login, password, lang);
-      if (res.error) return setError(res.error === "credentials" ? t.errCredentials : res.error === "server" ? t.errServer : t.errFailed);
+      if (res.error) return setError(res.error === "credentials" ? t.errCredentials : res.error === "blocked" ? t.errBlocked : res.error === "server" ? t.errServer : t.errFailed);
       loginAccount(login);
       resetBoot(); // данные прежнего пользователя (режим сервера) больше не нужны
       router.replace(res.home);

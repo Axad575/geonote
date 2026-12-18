@@ -15,18 +15,28 @@ export const fail = (status, code, message) => {
 export const WRITE_ROLES = ["owner", "admin", "member"];
 export const MANAGE_ROLES = ["owner", "admin"];
 
-// Роль активного участника в пространстве или null
-export async function roleIn(userId, wsId) {
+// Членство активного участника: { role, suspended } или null
+async function memberOf(userId, wsId) {
   if (!wsId) return null;
-  const r = await one(`SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2 AND status = 'active'`, [wsId, userId]);
-  return r?.role ?? null;
+  return one(
+    `SELECT m.role, w.suspended_at IS NOT NULL AS suspended FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id
+     WHERE m.workspace_id = $1 AND m.user_id = $2 AND m.status = 'active'`,
+    [wsId, userId]
+  );
+}
+
+// Действующая роль или null. В приостановленной организации все — только читатели
+export async function roleIn(userId, wsId) {
+  const m = await memberOf(userId, wsId);
+  return m ? (m.suspended ? "viewer" : m.role) : null;
 }
 
 export async function requireRole(userId, wsId, roles) {
-  const role = await roleIn(userId, wsId);
-  if (!role) fail(404, "workspace_not_found");
-  if (!roles.includes(role)) fail(403, "forbidden");
-  return role;
+  const m = await memberOf(userId, wsId);
+  if (!m) fail(404, "workspace_not_found");
+  if (!roles.includes(m.role)) fail(403, "forbidden");
+  if (m.suspended) fail(403, "workspace_suspended");
+  return m.role;
 }
 
 export const requireWrite = (userId, wsId) => requireRole(userId, wsId, WRITE_ROLES);

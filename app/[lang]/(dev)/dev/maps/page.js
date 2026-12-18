@@ -30,7 +30,7 @@ export default async function DevMapsPage() {
 
   return (
     <>
-      <DevTopbar lang={lang} title={dict.dev.maps.title} dict={dict} />
+      <DevTopbar lang={lang} title={dict.dev.maps.title} dict={dict} demo />
       <DevMapProviders lang={lang}>
         <DevMapsView lang={lang} t={dict.dev.maps} tmap={dict.map} points={points} layers={layers} maps={maps} projects={projectOptions} />
       </DevMapProviders>

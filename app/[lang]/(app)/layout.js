@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { AccessNoticeSlot } from "@/components/app/AccessNoticeSlot";
 import { Sidebar } from "@/components/app/Sidebar";
 import { projects, records } from "@/lib/demo-data";
 import { withUpdatedLabels } from "@/lib/projects";
@@ -23,6 +25,11 @@ export default async function AppLayout({ children }) {
             <Sidebar lang={lang} t={dict.nav} tw={dict.workspaces} />
             <div className="flex min-w-0 flex-1 flex-col">{children}</div>
           </div>
+          {!demo && (
+            <Suspense fallback={null}>
+              <AccessNoticeSlot lang={lang} t={dict.access} />
+            </Suspense>
+          )}
         </RecordsProvider>
       </ProjectsProvider>
     </WorkspaceProvider>

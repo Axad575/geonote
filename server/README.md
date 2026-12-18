@@ -37,8 +37,12 @@ npm run db:local      # PostgreSQL из npm-пакета, данные в %LOCAL
 ```powershell
 cd server
 npm run dev           # API на http://localhost:4000, миграции применяются сами
-npm run smoke         # сквозная проверка API (31 сценарий)
+npm run smoke         # сквозная проверка API
 ```
+
+Консоль разработчика проверяется, только если заданы `SMOKE_DEV_EMAIL` (адрес из
+`GN_DEVELOPER_EMAILS`) и `SMOKE_DEV_PASSWORD`. Если такого аккаунта нет, проверка его
+создаст, поэтому запускайте её на локальной базе, а не на рабочем сервере.
 
 В корне проекта создайте `.env.local` со строкой `GN_API_URL=http://localhost:4000`
 и перезапустите `npm run dev`. Чтобы вернуться в демо-режим, уберите эту строку.
@@ -82,7 +86,7 @@ curl http://localhost:4000/health
 | `PORT` | `4000` | порт API |
 | `GN_DATA_DIR` | `%LOCALAPPDATA%\geonote` или `~/.geonote` | данные локальной базы и файлов |
 | `GN_FILES_DIR` | `<GN_DATA_DIR>/files` | где лежат загруженные файлы |
-| `GN_DEVELOPER_EMAILS` | `dev@geonote.uz` | почта с ролью developer, через запятую |
+| `GN_DEVELOPER_EMAILS` | `dev@geonote.uz` | почта с ролью developer, через запятую; эту роль нельзя снять из консоли |
 | `GN_SESSION_DAYS` | `30` | срок сессии |
 | `GN_MAX_FILE_MB` | `50` | максимальный размер файла |
 
@@ -97,11 +101,28 @@ curl http://localhost:4000/health
 | Файлы | `PUT /files/:id[?workspace=]` (тело — байты), `GET /files/:id`, `DELETE /files/:id` |
 | Фото профиля | `PUT /me/avatar` (тело — JPEG/PNG/WebP до 2 МБ, обычно уже обрезанный браузером квадрат 512 px; тип проверяется по первым байтам), `DELETE /me/avatar`, `GET /avatars/:id` (видят сам пользователь и участники общих пространств; id новый при каждой замене, кэш на год) |
 | Синхронизация | `GET /sync/changes?since=&limit=&workspace=`, `POST /sync/push` — для офлайн-клиентов, см. ниже |
-| Разработчик | `GET /admin/overview` — счётчики, пользователи, организации |
+| Разработчик, просмотр | `GET /admin/overview`, `/admin/users`, `/admin/organizations`, `/admin/projects[/:id]`, `/admin/system`, `/admin/audit` |
+| Разработчик, действия | `POST /admin/users/:id/block`, `/unblock`, `/role`, `/end-sessions`, `/impersonate`; `POST /admin/organizations/:id/suspend`, `/resume` |
 
 Права: читать могут участники пространства. Писать могут роли owner, admin и member,
 viewer — только читает. Участниками управляют owner и admin. Личные подложки и свои
 документы видит только владелец.
+
+### Консоль разработчика
+
+Маршруты `/admin/*` открыты только роли developer. Каждое действие пишется в `audit_log`
+(миграция 005) в той же транзакции; для блокировки, приостановки, смены роли и «войти как»
+обязательна причина (`reason`).
+
+- **Блокировка** завершает все сеансы, вход отвечает `403 blocked`. Неотправленные записи
+  остаются на телефоне и уйдут после разблокировки и входа.
+- **Приостановка организации**: участники читают данные, а запись отвечает
+  `403 workspace_suspended` (в `/sync/push` — `error`).
+- **Роль developer**: адреса из `GN_DEVELOPER_EMAILS` получают её всегда, остальным её выдаёт
+  и снимает другой разработчик. Если убрать адрес из списка, роль не снимется сама — снимите
+  её в консоли.
+- **«Войти как»** открывает сеанс пользователя на час и только для чтения: любое изменение
+  отвечает `403 impersonation_read_only`. К разработчикам и заблокированным войти нельзя.
 
 ### Синхронизация (мобильное приложение)
 

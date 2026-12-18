@@ -20,7 +20,7 @@ export function Bars({ values, labels, label, height = 110 }) {
 }
 
 // Диаграмма с переключателем периода 7 / 30 / 90 дней
-export function RangeBars({ title, series, ranges = [7, 30, 90], initial = 30, rangeLabel, label }) {
+export function RangeBars({ title, series, ranges = [7, 30, 90], initial = 30, rangeLabel, label, labels }) {
   const [range, setRange] = useState(initial);
   const values = series.slice(-range);
   return (
@@ -39,7 +39,7 @@ export function RangeBars({ title, series, ranges = [7, 30, 90], initial = 30, r
           </button>
         ))}
       </div>
-      <Bars values={values} label={label} />
+      <Bars values={values} labels={labels?.slice(-range)} label={label} />
     </section>
   );
 }

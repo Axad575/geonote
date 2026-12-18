@@ -25,6 +25,7 @@ export async function workspacesOf(userId) {
     name: w.name,
     region: w.region,
     description: w.description,
+    suspended: Boolean(w.suspended_at),
     members: members
       .filter((m) => m.workspace_id === w.id)
       .map((m) => ({ email: m.email, name: m.name ?? "", avatar: m.avatar ?? null, role: m.role, status: m.status })),
@@ -100,6 +101,8 @@ export default async function workspaceRoutes(app) {
     const role = await roleIn(req.user.id, id);
     if (!ws || !role) fail(404, "workspace_not_found");
     if (ws.kind === "personal") fail(400, "personal_workspace");
+    // Владелец приостановленной организации — не «вышедший участник»: удалять её нельзя
+    if (ws.suspended_at && ws.owner_id === req.user.id) fail(403, "workspace_suspended");
     if (role === "owner") await q(`DELETE FROM workspaces WHERE id = $1`, [id]);
     else await q(`DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2`, [id, req.user.id]);
     return { ok: true, left: role !== "owner" };

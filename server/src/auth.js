@@ -32,13 +32,12 @@ export const roleForEmail = (email) => (config.developerEmails.includes(email) ?
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
-export async function createSession(userId) {
+// by — разработчик, открывший сеанс «войти как»; client — клиент транзакции
+export async function createSession(userId, { by = null, minutes = config.sessionDays * 1440, client } = {}) {
   const token = randomBytes(32).toString("base64url");
-  await q(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))`, [
-    sha(token),
-    userId,
-    config.sessionDays,
-  ]);
+  const sql = `INSERT INTO sessions (token_hash, user_id, expires_at, impersonated_by) VALUES ($1, $2, now() + make_interval(mins => $3), $4)`;
+  const params = [sha(token), userId, Math.round(minutes), by];
+  await (client ? client.query(sql, params) : q(sql, params));
   return token;
 }
 
@@ -46,11 +45,17 @@ export const dropSession = (token) => q(`DELETE FROM sessions WHERE token_hash =
 
 export async function userByToken(token) {
   if (!token) return null;
-  return one(
-    `SELECT u.id, u.email, u.name, u.role, u.avatar, u.profile FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token_hash = $1 AND s.expires_at > now()`,
+  // Сеанс «войти как» живёт, только пока открывший его остаётся разработчиком
+  const user = await one(
+    `SELECT u.id, u.email, u.name, u.role, u.avatar, u.profile, s.impersonated_by,
+       (u.last_seen_at IS NULL OR u.last_seen_at < now() - interval '10 minutes') AS stale
+     FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN users d ON d.id = s.impersonated_by
+     WHERE s.token_hash = $1 AND s.expires_at > now() AND u.blocked_at IS NULL
+       AND (s.impersonated_by IS NULL OR (d.role = 'developer' AND d.blocked_at IS NULL))`,
     [sha(token)]
   );
+  if (user?.stale && !user.impersonated_by) await q(`UPDATE users SET last_seen_at = now() WHERE id = $1`, [user.id]);
+  return user;
 }
 
 // Поля профиля (users.profile): строки, длина ограничена

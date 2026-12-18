@@ -1,4 +1,5 @@
 import { DevTopbar } from "@/components/dev/DevTopbar";
+import { DevUsersLive } from "@/components/dev/DevLive";
 import { UsersView } from "@/components/dev/UsersView";
 import { devOrgs, devUsers } from "@/lib/dev-data";
 import { getDictionary, getLocale } from "../../../dictionaries";
@@ -11,6 +12,15 @@ export async function generateMetadata() {
 export default async function DevUsersPage() {
   const lang = await getLocale();
   const dict = await getDictionary();
+
+  if (process.env.GN_API_URL) {
+    return (
+      <>
+        <DevTopbar lang={lang} title={dict.dev.users.title} dict={dict} />
+        <DevUsersLive lang={lang} t={dict.dev.users} tl={dict.dev.live} />
+      </>
+    );
+  }
 
   // «2 часа назад» и названия организаций готовим на сервере
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });

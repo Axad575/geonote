@@ -44,7 +44,8 @@
       "photos": "5 foto",
       "scale": "200 m"
     },
-    "errCredentials": "Email yoki parol notoʻgʻri."
+    "errCredentials": "Email yoki parol notoʻgʻri.",
+    "errBlocked": "Akkaunt bloklangan. Qoʻllab-quvvatlash xizmatiga murojaat qiling."
   },
   "register": {
     "pageTitle": "Roʻyxatdan oʻtish",
@@ -2402,6 +2403,130 @@
       "status": "Holati",
       "priority": "Muhimlik",
       "replyPlaceholder": "Foydalanuvchiga javob…"
+    },
+    "live": {
+      "loading": "Yuklanmoqda…",
+      "failed": "Serverdan maʼlumotlarni yuklab boʻlmadi.",
+      "retry": "Qayta urinish",
+      "allGood": "Hammasi joyida",
+      "sessions": "Seanslar",
+      "blockedReason": "Sabab",
+      "self": "Bu sizning akkauntingiz — uni boshqa dasturchi oʻzgartira oladi.",
+      "fixedRole": "Rol server sozlamalarida belgilangan (GN_DEVELOPER_EMAILS).",
+      "never": "kirmagan",
+      "cancel": "Bekor qilish",
+      "close": "Yopish",
+      "reason": "Sabab — audit jurnaliga yoziladi",
+      "reasonShort": "Sababni yozing: kamida 3 belgi.",
+      "units": {
+        "b": "B",
+        "kb": "KB",
+        "mb": "MB",
+        "gb": "GB"
+      },
+      "attention": {
+        "usersBlocked": "Bloklangan foydalanuvchilar: {n}",
+        "orgsSuspended": "Toʻxtatilgan tashkilotlar: {n}",
+        "suggestions": "Kutubxonada tekshiruvdagi materiallar: {n}",
+        "disk": "Server diskida {n} qoldi"
+      },
+      "actions": {
+        "block": {
+          "title": "{name} bloklansinmi?",
+          "text": "Barcha seanslar yakunlanadi, kirib boʻlmaydi. Telefondagi yuborilmagan yozuvlar saqlanib qoladi.",
+          "confirm": "Bloklash"
+        },
+        "unblock": {
+          "title": "{name} blokdan chiqarilsinmi?",
+          "text": "Foydalanuvchi yana kira oladi.",
+          "confirm": "Blokdan chiqarish"
+        },
+        "endSessions": {
+          "title": "Seanslar yakunlansinmi: {name}?",
+          "text": "Foydalanuvchi sayt va ilovaga qaytadan kirishi kerak boʻladi.",
+          "confirm": "Yakunlash"
+        },
+        "grant": {
+          "button": "Dasturchi qilish",
+          "title": "Dasturchi qilinsinmi: {name}?",
+          "text": "Barcha foydalanuvchilar maʼlumotlari bilan butun konsol ochiladi. Saytda dasturchi faqat konsolda ishlaydi — oʻz loyihalarini u yerda koʻrmaydi.",
+          "confirm": "Rol berish"
+        },
+        "revoke": {
+          "button": "Dasturchi rolini olib tashlash",
+          "title": "Dasturchi roli olib tashlansinmi: {name}?",
+          "text": "Konsolga kirish yopiladi, barcha seanslar yakunlanadi.",
+          "confirm": "Rolni olib tashlash"
+        },
+        "impersonate": {
+          "button": "Foydalanuvchi sifatida kirish",
+          "title": "{name} sifatida kirilsinmi?",
+          "text": "Sayt foydalanuvchi koʻradigan holatda ochiladi. Faqat koʻrish, bir soatdan oshmaydi. Kirish jurnalga yoziladi.",
+          "confirm": "Kirish"
+        },
+        "suspend": {
+          "title": "“{name}” toʻxtatilsinmi?",
+          "text": "Aʼzolar loyiha va yozuvlarni koʻra oladi, lekin oʻzgartira olmaydi. Maʼlumotlar oʻchirilmaydi.",
+          "confirm": "Toʻxtatish"
+        },
+        "resume": {
+          "title": "“{name}” davom ettirilsinmi?",
+          "text": "Aʼzolar yana loyiha va yozuvlar bilan ishlay oladi.",
+          "confirm": "Davom ettirish"
+        }
+      },
+      "errors": {
+        "is_developer": "Bu dasturchi. Avval rolini olib tashlang.",
+        "self": "Oʻz akkauntingizga qoʻllab boʻlmaydi.",
+        "fixed_role": "Rol server sozlamalarida belgilangan.",
+        "blocked": "Foydalanuvchi bloklangan.",
+        "other": "Bajarilmadi ({code}). Sahifani yangilab, qayta urinib koʻring."
+      },
+      "system": {
+        "api": "API",
+        "database": "Maʼlumotlar bazasi",
+        "server": "Server",
+        "uptime": "ishlamoqda",
+        "memory": "xotira",
+        "version": "versiya",
+        "ping": "javob",
+        "connections": "ulanishlar",
+        "size": "hajmi",
+        "migration": "migratsiya",
+        "disk": "disk",
+        "of": "{used} / {total}",
+        "sync": "24 soatlik sinxronlash",
+        "changes": "Oʻzgarishlar",
+        "clients": "Qurilmalar",
+        "last": "Oxirgi oʻzgarish",
+        "sessions": "Faol seanslar",
+        "errors": "Ishga tushgandan beri ichki xatolar",
+        "noErrors": "Xatolar yoʻq"
+      },
+      "audit": {
+        "title": "Audit jurnali",
+        "search": "Kim, kimga, sabab",
+        "anyAction": "Barcha amallar",
+        "empty": "Hozircha yozuvlar yoʻq",
+        "demo": "Jurnal faqat server bilan ishlaganda yuritiladi.",
+        "cols": {
+          "at": "Qachon",
+          "actor": "Kim",
+          "action": "Amal",
+          "target": "Kimga",
+          "reason": "Sabab"
+        },
+        "actions": {
+          "user.block": "Bloklash",
+          "user.unblock": "Blokdan chiqarish",
+          "user.end_sessions": "Seanslarni yakunlash",
+          "user.grant_developer": "Dasturchi rolini berish",
+          "user.revoke_developer": "Dasturchi rolini olib tashlash",
+          "user.impersonate": "Foydalanuvchi sifatida kirish",
+          "org.suspend": "Tashkilotni toʻxtatish",
+          "org.resume": "Tashkilotni davom ettirish"
+        }
+      }
     }
   },
   "export": {
@@ -2696,5 +2821,11 @@
     "drafts": "Qurilmadagi qoralamalar",
     "guest": "Mehmon",
     "tgUser": "Telegram: {name}"
+  },
+  "access": {
+    "viewingAs": "Siz {email} sifatida koʻryapsiz · faqat koʻrish",
+    "back": "Konsolga qaytish",
+    "notSaved": "Oʻzgarish saqlanmadi: hozir faqat koʻrish mumkin.",
+    "suspended": "Tashkilot toʻxtatilgan: yozuvlarni koʻrish mumkin, oʻzgartirish mumkin emas."
   }
 }
