@@ -37,7 +37,7 @@ export function PageHeader({ title, meta, actions }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <h1 className="m-0 mr-auto text-xl font-semibold">
-        {title} {meta && <span className="text-[13px] font-normal text-muted">{meta}</span>}
+        {title} {(meta || meta === 0) && <span className="text-[13px] font-normal text-muted">{meta}</span>}
       </h1>
       {actions}
     </div>

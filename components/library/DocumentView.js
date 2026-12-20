@@ -7,7 +7,7 @@ import { Panel, Tag } from "@/components/ui/Panel";
 import { downloadFile, openFile } from "@/lib/file-store";
 import { localeShort } from "@/lib/i18n/config";
 import { fill } from "@/lib/i18n/fill";
-import { docKey, isOwn, useLibrary } from "@/lib/library-store";
+import { docFile, docKey, docUrl, isOwn, useLibrary } from "@/lib/library-store";
 import { projectName } from "@/lib/projects";
 import { useProjects } from "@/lib/projects-store";
 import { localText, shortDate } from "@/lib/records";
@@ -15,8 +15,8 @@ import { useRecords } from "@/lib/records-store";
 import { DocCover } from "./DocCover";
 import { AttachDialog, UploadDialog } from "./LibraryDialogs";
 
-// Страница документа библиотеки. У демо-документов файла пока нет (появится с сервером),
-// свои файлы открываются и скачиваются из IndexedDB браузера.
+// Страница документа библиотеки. Файл свой (IndexedDB или сервер) или из общего каталога
+// (сервер); у демо-документов файла нет, у документа каталога может быть только ссылка.
 
 export function DocumentCrumb({ id, root }) {
   const { docs } = useLibrary();
@@ -54,6 +54,8 @@ export function DocumentView({ id, lang, t, types, projectTpl }) {
 
   const key = docKey(d);
   const own = isOwn(d);
+  const file = docFile(d);
+  const url = docUrl(d);
   const attached = records.filter((r) => r.docs?.includes(key));
   const attachedProjects = projects.filter((p) => p.docs?.includes(key));
   const pName = (pid) => {
@@ -63,11 +65,11 @@ export function DocumentView({ id, lang, t, types, projectTpl }) {
 
   const open = async () => {
     setError(null);
-    if (!(await openFile(d.id).catch(() => false))) setError(t.fileMissing);
+    if (!(await openFile(file, d.fileName).catch(() => false))) setError(t.fileMissing);
   };
   const download = async () => {
     setError(null);
-    if (!(await downloadFile(d.id, d.fileName).catch(() => false))) setError(t.fileMissing);
+    if (!(await downloadFile(file, d.fileName).catch(() => false))) setError(t.fileMissing);
   };
 
   return (
@@ -93,7 +95,7 @@ export function DocumentView({ id, lang, t, types, projectTpl }) {
                 [t.format, t.formats[d.format]],
                 [t.language, localeShort[d.lang]],
                 [t.pages, d.pages ?? "—"],
-                [t.size, `${d.sizeMb} MB`],
+                [t.size, d.sizeMb ? `${d.sizeMb} MB` : "—"],
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="text-muted">{k}</dt>
@@ -105,10 +107,11 @@ export function DocumentView({ id, lang, t, types, projectTpl }) {
         </section>
 
         <Panel title={t.reader}>
-          {own ? (
+          {file ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 break-all text-muted">
-                {d.fileName} · {fill(t.uploadedAt, { date: shortDate(d.createdAt) })}
+                {d.fileName}
+                {own && ` · ${fill(t.uploadedAt, { date: shortDate(d.createdAt) })}`}
               </span>
               <button type="button" className="gn-btn gn-btn-primary min-h-8 py-[5px]" onClick={open}>
                 {t.openFile}
@@ -118,10 +121,15 @@ export function DocumentView({ id, lang, t, types, projectTpl }) {
               </button>
             </div>
           ) : (
-            <div className="gn-placeholder flex-col gap-1 px-4 py-10 text-center">
+            <div className={`gn-placeholder flex-col gap-1 px-4 text-center ${url ? "py-5" : "py-10"}`}>
               <b className="text-text">{t.noFileTitle}</b>
               <span>{t.noFileText}</span>
             </div>
+          )}
+          {url && (
+            <a href={url} target="_blank" rel="noopener noreferrer" className="gn-btn mt-2 hover:no-underline">
+              {t.openLink}
+            </a>
           )}
           {error && (
             <p className="m-0 mt-2 text-danger" role="alert">
@@ -168,8 +176,13 @@ export function DocumentView({ id, lang, t, types, projectTpl }) {
 
       <aside className="flex w-full flex-none flex-col gap-2 lg:sticky lg:top-16 lg:w-[260px]">
         <div className="gn-panel flex flex-col gap-2 p-3">
-          {!own && (
-            <button type="button" className="gn-btn" aria-pressed={lib.offline.has(key)} onClick={() => lib.toggleOffline(d)}>
+          {lib.canOffline(d) && (
+            <button
+              type="button"
+              className="gn-btn"
+              aria-pressed={lib.offline.has(key)}
+              onClick={() => lib.toggleOffline(d).catch(() => setError(t.offlineFailed))}
+            >
               {lib.offline.has(key) ? `✓ ${t.offlineReady}` : t.download}
             </button>
           )}

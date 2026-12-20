@@ -1,5 +1,6 @@
 import { DevTopbar } from "@/components/dev/DevTopbar";
-import { DevTicketsView } from "@/components/dev/DevTicketsView";
+import { DevTicketsLive } from "@/components/dev/DevSupportLive";
+import { DevTicketsDemo } from "@/components/dev/DevTicketsView";
 import { tickets } from "@/lib/demo-data";
 import { devExtraTickets, devTicketUser } from "@/lib/dev-data";
 import { devOrgName, devUserById } from "@/lib/dev-projects";
@@ -13,6 +14,15 @@ export async function generateMetadata() {
 export default async function DevTicketsPage() {
   const lang = await getLocale();
   const dict = await getDictionary();
+
+  if (process.env.GN_API_URL) {
+    return (
+      <>
+        <DevTopbar lang={lang} title={dict.dev.tickets.title} dict={dict} />
+        <DevTicketsLive lang={lang} t={dict.dev.tickets} tt={dict.tickets} tl={dict.dev.live} personal={dict.dev.orgs.personal} />
+      </>
+    );
+  }
 
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
   const all = [...devExtraTickets, ...tickets].map((x) => {
@@ -34,8 +44,8 @@ export default async function DevTicketsPage() {
 
   return (
     <>
-      <DevTopbar lang={lang} title={dict.dev.tickets.title} dict={dict} demo />
-      <DevTicketsView t={dict.dev.tickets} tt={dict.tickets} tickets={all} />
+      <DevTopbar lang={lang} title={dict.dev.tickets.title} dict={dict} />
+      <DevTicketsDemo t={dict.dev.tickets} tt={dict.tickets} tickets={all} />
     </>
   );
 }

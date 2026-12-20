@@ -1,5 +1,6 @@
 import { Topbar } from "@/components/app/Topbar";
-import { TicketsView } from "@/components/tickets/TicketsView";
+import { TicketsLive } from "@/components/tickets/TicketsLive";
+import { TicketsDemo } from "@/components/tickets/TicketsView";
 import { records, tickets } from "@/lib/demo-data";
 import { getDictionary, getLocale } from "../../dictionaries";
 
@@ -11,6 +12,15 @@ export async function generateMetadata() {
 export default async function TicketsPage() {
   const lang = await getLocale();
   const dict = await getDictionary();
+
+  if (process.env.GN_API_URL) {
+    return (
+      <>
+        <Topbar lang={lang} title={dict.tickets.title} dict={dict} />
+        <TicketsLive t={dict.tickets} lang={lang} />
+      </>
+    );
+  }
 
   // Тексты на нужном языке и «3 часа назад» готовим на сервере
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
@@ -28,7 +38,7 @@ export default async function TicketsPage() {
   return (
     <>
       <Topbar lang={lang} title={dict.tickets.title} dict={dict} />
-      <TicketsView t={dict.tickets} tickets={localized} records={records.map((r) => r.id)} />
+      <TicketsDemo t={dict.tickets} tickets={localized} records={records.map((r) => r.id)} />
     </>
   );
 }

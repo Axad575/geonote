@@ -2,11 +2,11 @@
 
 API на Node.js (Fastify) + PostgreSQL. Хранит аккаунты, пространства и участников,
 приглашения, проекты (с задачами и файлами), записи, слои карты и свои подложки,
-свои документы библиотеки и предложения, избранное, файлы (фото, зарисовки, документы).
+библиотеку (общий каталог, свои документы, предложения), тикеты поддержки, избранное, файлы (фото, зарисовки, документы).
 
 Это первый, тестовый этап из [docs/backend-plan.md](../docs/backend-plan.md). Пока не
 сделано: PostGIS (геометрия лежит в jsonb), MinIO (файлы на диске), очередь и GDAL,
-синхронизация офлайн, почта, тикеты, ограничение попыток входа.
+почта, ограничение попыток входа.
 
 ## Как устроено
 
@@ -97,12 +97,14 @@ curl http://localhost:4000/health
 | Вход | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me`, `PATCH /me` (name, position, phone, bio; не переданные поля не меняются, email не меняется) |
 | Всё сразу | `GET /bootstrap`: пользователь, пространства, приглашения, проекты, записи, слои, библиотека |
 | Пространства | `POST /workspaces`, `PATCH/DELETE /workspaces/:id`, `POST /workspaces/:id/members`, `PATCH/DELETE /workspaces/:id/members/:email`, `POST /invitations/:id/accept`, `/decline` |
-| Данные | `PUT/DELETE /projects/:id`, `PUT /records/:id[?create=1]`, `DELETE /records/:id?project=`, `PUT/DELETE /layers/:id`, `PUT/DELETE /library/:id`, `PUT/DELETE /library/suggestions/:id`, `PATCH /me/state` |
+| Данные | `PUT/DELETE /projects/:id`, `PUT /records/:id[?create=1]`, `DELETE /records/:id?project=`, `PUT/DELETE /layers/:id`, `PATCH /me/state` |
+| Библиотека | `GET /library` (каталог, свои документы, предложения), `PUT/DELETE /library/:id` — свой документ, `PUT/DELETE /library/suggestions/:id` (`fileId` — приложенный файл) |
+| Тикеты | `GET/POST /tickets`, `POST /tickets/:id/messages`, `/status` (open или closed), `/read` |
 | Файлы | `PUT /files/:id[?workspace=]` (тело — байты), `GET /files/:id`, `DELETE /files/:id` |
 | Фото профиля | `PUT /me/avatar` (тело — JPEG/PNG/WebP до 2 МБ, обычно уже обрезанный браузером квадрат 512 px; тип проверяется по первым байтам), `DELETE /me/avatar`, `GET /avatars/:id` (видят сам пользователь и участники общих пространств; id новый при каждой замене, кэш на год) |
 | Синхронизация | `GET /sync/changes?since=&limit=&workspace=`, `POST /sync/push` — для офлайн-клиентов, см. ниже |
-| Разработчик, просмотр | `GET /admin/overview`, `/admin/users`, `/admin/organizations`, `/admin/projects[/:id]`, `/admin/system`, `/admin/audit` |
-| Разработчик, действия | `POST /admin/users/:id/block`, `/unblock`, `/role`, `/end-sessions`, `/impersonate`; `POST /admin/organizations/:id/suspend`, `/resume` |
+| Разработчик, просмотр | `GET /admin/overview`, `/admin/users`, `/admin/organizations`, `/admin/projects[/:id]`, `/admin/system`, `/admin/audit`, `/admin/tickets`, `/admin/library` |
+| Разработчик, действия | `POST /admin/users/:id/block`, `/unblock`, `/role`, `/end-sessions`, `/impersonate`; `POST /admin/organizations/:id/suspend`, `/resume`; `POST /admin/tickets/:id/messages`, `PATCH /admin/tickets/:id` (status, priority); `POST /admin/library/docs`, `PUT/DELETE /admin/library/docs/:id`, `POST /admin/library/docs/:id/visibility`, `POST /admin/library/suggestions/:id/approve`, `/reject` |
 
 Права: читать могут участники пространства. Писать могут роли owner, admin и member,
 viewer — только читает. Участниками управляют owner и admin. Личные подложки и свои
@@ -123,6 +125,23 @@ viewer — только читает. Участниками управляют 
   её в консоли.
 - **«Войти как»** открывает сеанс пользователя на час и только для чтения: любое изменение
   отвечает `403 impersonation_read_only`. К разработчикам и заблокированным войти нельзя.
+
+### Тикеты и библиотека
+
+Миграция 006. Тикет видят его автор и разработчики; кто именно ответил, автору не показываем.
+
+- **Статусы**: ответ поддержки ставит `waiting`, ответ пользователя возвращает в `in_progress`.
+  В закрытый тикет написать нельзя, но автор может открыть его снова. Не больше 20 новых
+  тикетов в сутки на пользователя.
+- **Непрочитанные ответы**: число приходит в `unreadTickets` (`/bootstrap`, `/sync/changes`).
+- **Файлы** (до 5 на сообщение) сначала загружают через `PUT /files/:id`, потом передают их id.
+  Прикреплённый файл нельзя заменить или удалить (`409 file_in_use`).
+- **Каталог** видят все пользователи. У документа есть файл или ссылка, иначе `400 source_required`.
+  Файл скрытого документа пользователям недоступен.
+- **Предложение**: при публикации файл переходит каталогу, автор его больше не меняет; при отказе
+  нужна причина (её видит автор), файл удаляется.
+- HTML, SVG и другие типы, которые браузер мог бы выполнить, `GET /files/:id` отдаёт только как
+  скачивание.
 
 ### Синхронизация (мобильное приложение)
 

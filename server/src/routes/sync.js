@@ -12,6 +12,7 @@ import {
   saveProject,
   saveRecord,
 } from "../entities.js";
+import { unreadTickets } from "./tickets.js";
 import { workspacesOf } from "./workspaces.js";
 
 // Синхронизация офлайн-клиентов.
@@ -83,7 +84,8 @@ export default async function syncRoutes(app) {
       return { ...base, op: "upsert", version: row.version, data };
     });
     const cursor = more ? changes[changes.length - 1].seq : Math.max(top, since);
-    return { cursor, more, workspaces, changes };
+    // unreadTickets — непрочитанные ответы поддержки (счётчик в меню сайта)
+    return { cursor, more, workspaces, changes, unreadTickets: await unreadTickets(user.id) };
   });
 
   app.post("/sync/push", async (req) => {

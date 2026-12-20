@@ -22,7 +22,7 @@ import { UsersView } from "./UsersView";
 // таблицам, что и демо-режим. tl — dict.dev.live.
 
 // Пока данных нет — загрузка или ошибка с кнопкой «Повторить»
-function Pending({ tl, error, reload }) {
+export function Pending({ tl, error, reload }) {
   return (
     <main className="p-4">
       {error ? (
@@ -55,7 +55,8 @@ export function DevOverviewLive({ lang, t, tl }) {
     lowDisk && ["disk", size(data.disk.free), "/system"],
     c.usersBlocked > 0 && ["usersBlocked", n.format(c.usersBlocked), "/users"],
     c.orgsSuspended > 0 && ["orgsSuspended", n.format(c.orgsSuspended), "/organizations"],
-    c.suggestions > 0 && ["suggestions", n.format(c.suggestions), null],
+    c.ticketsOpen > 0 && ["ticketsOpen", n.format(c.ticketsOpen), "/tickets"],
+    c.suggestions > 0 && ["suggestions", n.format(c.suggestions), "/library"],
   ].filter(Boolean);
 
   return (
@@ -80,7 +81,7 @@ export function DevOverviewLive({ lang, t, tl }) {
             <ul className="m-0 list-none p-0">
               {attention.map(([key, value, path]) => (
                 <li key={key} className="border-t border-divider py-[7px]">
-                  {path ? <Link href={`/${lang}/dev${path}`}>{fill(tl.attention[key], { n: value })}</Link> : fill(tl.attention[key], { n: value })}
+                  <Link href={`/${lang}/dev${path}`}>{fill(tl.attention[key], { n: value })}</Link>
                 </li>
               ))}
             </ul>
@@ -379,7 +380,7 @@ export function DevSystemLive({ lang, t, tl, status }) {
 
 // ---------- Журнал аудита ----------
 
-const AUDIT_TONE = { "user.block": "bad", "org.suspend": "bad", "user.impersonate": "warn", "user.grant_developer": "warn", "user.revoke_developer": "warn" };
+const AUDIT_TONE = { "library.remove": "bad", "library.reject": "bad", "user.block": "bad", "org.suspend": "bad", "user.impersonate": "warn", "user.grant_developer": "warn", "user.revoke_developer": "warn" };
 
 export function DevAuditLive({ lang, tl }) {
   const ta = tl.audit;

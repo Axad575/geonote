@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fill } from "@/lib/i18n/fill";
+import { API_MODE } from "@/lib/api/client";
 import { MAX_UPLOAD_MB, docKey, libraryFormat, useLibrary } from "@/lib/library-store";
 import { projectName } from "@/lib/projects";
 import { useProjects } from "@/lib/projects-store";
@@ -62,21 +63,43 @@ const sizeText = (b) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` 
 export function UploadDialog({ t, lang, doc, onClose, onDone }) {
   const { addDoc, updateDoc } = useLibrary();
   const tu = t.upload_;
+  return (
+    <DocDialog
+      t={t}
+      lang={lang}
+      doc={doc}
+      title={doc ? tu.editTitle : tu.title}
+      submitLabel={doc ? tu.save : tu.submit}
+      note={tu.privacy}
+      onSave={async (meta, file) => onDone(doc ? (await updateDoc(doc.id, meta, file), doc.id) : await addDoc(meta, file))}
+      onClose={onClose}
+    />
+  );
+}
+
+// Форма документа: файл и описание. onSave(meta, file) — промис; при ошибке диалог остаётся.
+// catalog — словарь dev.library: документ общего каталога (есть раздел и ссылка; вместо
+// файла достаточно ссылки). Без него — свой файл пользователя.
+export function DocDialog({ t, lang, doc, catalog, title, submitLabel, note, onSave, onClose }) {
+  const tu = t.upload_;
   const [file, setFile] = useState(null);
   const [v, setV] = useState(() => ({
     title: doc?.title ?? "",
     authors: doc?.authors ?? "",
     year: String(doc?.year ?? new Date().getFullYear()),
     topic: doc?.topic ?? "methods",
-    format: doc?.format ?? "pdf",
+    format: doc?.format ?? (doc?.fileName ? libraryFormat({ name: doc.fileName }) : "pdf"),
     lang: doc?.lang ?? lang,
     pages: doc?.pages ? String(doc.pages) : "",
     tags: (doc?.tags ?? []).join(", "),
     description: doc?.description ?? "",
+    section: doc?.section ?? "literature",
+    url: doc?.url ?? "",
   }));
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
+  const hasFile = catalog ? Boolean(doc?.fileName) : Boolean(doc);
   const set = (k) => (e) => setV((s) => ({ ...s, [k]: e.target.value }));
 
   const pick = (f) => {
@@ -85,12 +108,16 @@ export function UploadDialog({ t, lang, doc, onClose, onDone }) {
     setError(null);
     setFile(f);
     // Название и формат подставляем из файла, если пользователь их ещё не менял
-    setV((s) => ({ ...s, title: s.title || f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), format: doc ? s.format : libraryFormat(f) }));
+    setV((s) => ({ ...s, title: s.title || f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), format: doc?.format ? s.format : libraryFormat(f) }));
   };
 
   const submit = async () => {
     const year = Number(v.year);
-    if (!doc && !file) return setError(tu.noFile);
+    const url = v.url.trim();
+    if (catalog) {
+      if (url && !/^https?:\/\/\S+$/i.test(url)) return setError(catalog.badUrl);
+      if (!hasFile && !file && !url) return setError(catalog.noSource);
+    } else if (!hasFile && !file) return setError(tu.noFile);
     if (!v.title.trim()) return setError(tu.noTitle);
     if (!(year >= 1800 && year <= 2100)) return setError(tu.badYear);
     const meta = {
@@ -103,20 +130,21 @@ export function UploadDialog({ t, lang, doc, onClose, onDone }) {
       pages: Number(v.pages) > 0 ? Math.round(Number(v.pages)) : null,
       tags: v.tags.split(",").map((x) => x.trim()).filter(Boolean),
       description: v.description.trim(),
+      ...(catalog && { section: v.section, url }),
     };
+    setError(null);
     setBusy(true);
     try {
-      const id = doc ? (await updateDoc(doc.id, meta, file), doc.id) : await addDoc(meta, file);
-      onDone(id);
-    } catch {
-      setError(tu.saveFailed);
+      await onSave(meta, file);
+    } catch (e) {
+      setError(catalog ? fill(catalog.saveFailed, { code: e.code ?? "error" }) : tu.saveFailed);
       setBusy(false);
     }
   };
 
   return (
     <Modal
-      title={doc ? tu.editTitle : tu.title}
+      title={title}
       closeLabel={t.close}
       onClose={onClose}
       footer={
@@ -126,7 +154,7 @@ export function UploadDialog({ t, lang, doc, onClose, onDone }) {
           </button>
           <span className="flex-1" />
           <button type="button" className="gn-btn gn-btn-primary min-h-8 py-[5px]" disabled={busy} onClick={submit}>
-            {busy ? tu.saving : doc ? tu.save : tu.submit}
+            {busy ? tu.saving : submitLabel}
           </button>
         </>
       }
@@ -143,7 +171,7 @@ export function UploadDialog({ t, lang, doc, onClose, onDone }) {
           <span>
             <b className="break-all text-text">{file.name}</b> · {sizeText(file.size)}
           </span>
-        ) : doc ? (
+        ) : hasFile ? (
           <span>
             <b className="break-all text-text">{doc.fileName}</b> · {doc.sizeMb} MB
           </span>
@@ -152,7 +180,7 @@ export function UploadDialog({ t, lang, doc, onClose, onDone }) {
         )}
         <br />
         <button type="button" className="gn-btn mt-2" onClick={() => input.current?.click()}>
-          {file || doc ? tu.replace : tu.choose}
+          {file || hasFile ? tu.replace : tu.choose}
         </button>
         <input ref={input} type="file" className="sr-only" tabIndex={-1} onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
         <br />
@@ -169,6 +197,22 @@ export function UploadDialog({ t, lang, doc, onClose, onDone }) {
         <Field label={`${tu.fYear} *`}>
           <input className="gn-input tabular-nums" inputMode="numeric" value={v.year} onChange={set("year")} />
         </Field>
+        {catalog && (
+          <>
+            <Field label={catalog.fSection}>
+              <Select value={v.section} onChange={set("section")}>
+                {["literature", "papers"].map((k) => (
+                  <option key={k} value={k}>
+                    {t.tabs[k]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={catalog.fUrl}>
+              <input className="gn-input" inputMode="url" placeholder="https://" value={v.url} onChange={set("url")} />
+            </Field>
+          </>
+        )}
         <Field label={t.topic}>
           <Select value={v.topic} onChange={set("topic")}>
             {Object.entries(t.topics).map(([k, label]) => (
@@ -211,7 +255,7 @@ export function UploadDialog({ t, lang, doc, onClose, onDone }) {
           {error}
         </p>
       )}
-      <p className="m-0 text-[12px] text-muted">{tu.privacy}</p>
+      <p className="m-0 text-[12px] text-muted">{note}</p>
     </Modal>
   );
 }
@@ -223,12 +267,24 @@ export function SuggestDialog({ t, onClose, onDone }) {
   const ts = t.suggest_;
   const [v, setV] = useState({ title: "", authors: "", url: "", section: "literature", comment: "" });
   const [error, setError] = useState(null);
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setV((s) => ({ ...s, [k]: e.target.value }));
 
-  const submit = () => {
+  const submit = async () => {
     if (!v.title.trim()) return setError(ts.noTitle);
     if (v.url.trim() && !/^https?:\/\/\S+$/.test(v.url.trim())) return setError(ts.badUrl);
-    suggest({ title: v.title.trim(), authors: v.authors.trim(), url: v.url.trim(), section: v.section, comment: v.comment.trim() });
+    if (API_MODE && !file && !v.url.trim()) return setError(ts.noSource);
+    if (file && file.size > MAX_UPLOAD_MB * 1024 * 1024) return setError(fill(t.upload_.tooBig, { mb: MAX_UPLOAD_MB }));
+    setError(null);
+    setBusy(true);
+    try {
+      await suggest({ title: v.title.trim(), authors: v.authors.trim(), url: v.url.trim(), section: v.section, comment: v.comment.trim() }, file);
+    } catch {
+      setError(ts.failed);
+      setBusy(false);
+      return;
+    }
     onDone();
   };
 
@@ -244,8 +300,8 @@ export function SuggestDialog({ t, onClose, onDone }) {
             {t.cancel}
           </button>
           <span className="flex-1" />
-          <button type="button" className="gn-btn gn-btn-primary min-h-8 py-[5px]" onClick={submit}>
-            {ts.submit}
+          <button type="button" className="gn-btn gn-btn-primary min-h-8 py-[5px]" disabled={busy} onClick={submit}>
+            {busy ? ts.sending : ts.submit}
           </button>
         </>
       }
@@ -260,6 +316,12 @@ export function SuggestDialog({ t, onClose, onDone }) {
       <Field label={ts.fUrl}>
         <input className="gn-input" inputMode="url" placeholder="https://" value={v.url} onChange={set("url")} />
       </Field>
+      {API_MODE && (
+        <Field label={ts.fFile}>
+          <input type="file" className="gn-input py-1.5 text-muted" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <span className="text-[12px] font-normal text-muted">{ts.sourceHint}</span>
+        </Field>
+      )}
       <Field label={ts.fSection}>
         <Select value={v.section} onChange={set("section")}>
           {["literature", "papers"].map((k) => (

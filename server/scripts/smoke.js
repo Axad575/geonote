@@ -240,8 +240,39 @@ r = await call(A, "DELETE", `/projects/${project}`);
 r = await call(A, "GET", `/bootstrap`);
 check("удаление проекта убирает его записи", !r.data.records.some((x) => x.project === project));
 
+// ---------- Тикеты ----------
+const upload = (token, id, type, name, body = bytes) =>
+  call(token, "PUT", `/files/${id}`, body, { ...bin, "x-file-type": type, "x-file-name": encodeURIComponent(name) });
+await upload(A, `tf-${tag}`, "text/html", "снимок.html");
+r = await call(A, "POST", "/tickets", { subject: "Нет синхронизации", category: "sync", text: "Две записи не ушли", workspace: so, record: "GN-0001", files: [`tf-${tag}`] });
+const tk = r.data.ticket?.id;
+check("тикет создан с вложением", r.status === 200 && tk > 1000 && r.data.ticket.messages[0].files[0]?.name === "снимок.html", JSON.stringify(r.data));
+r = await call(A, "POST", "/tickets", { subject: "x", category: "bug", text: " " });
+check("тикет без текста → 400", r.status === 400);
+r = await call(E, "POST", "/tickets", { subject: "Чужой файл", category: "bug", text: "x", files: [`tf-${tag}`] });
+check("чужой файл не прикрепить → 400", r.status === 400 && (await call(E, "GET", "/tickets")).data.tickets.length === 0);
+r = await call(E, "POST", `/tickets/${tk}/messages`, { text: "взлом" });
+check("чужой тикет → 404", r.status === 404 && (await call(E, "GET", `/files/tf-${tag}`)).status === 404);
+r = await upload(A, `tf-${tag}`, "text/plain", "x");
+check("вложение не подменить и не удалить → 409", r.status === 409 && (await call(A, "DELETE", `/files/tf-${tag}`)).status === 409);
+const html = await fetch(`${BASE}/v1/files/tf-${tag}`, { headers: { authorization: `Bearer ${A}` } });
+check("HTML отдаётся только как скачивание", html.headers.get("content-disposition")?.startsWith("attachment"));
+
+// ---------- Предложения в библиотеку ----------
+r = await call(A, "PUT", `/library/suggestions/s0-${tag}`, { title: "X", section: "papers", url: "javascript:alert(1)" });
+check("предложение: опасная ссылка → 400", r.status === 400);
+await upload(A, `sg1-${tag}`, "application/pdf", "книга.pdf");
+await upload(A, `sg2-${tag}`, "application/pdf", "черновик.pdf");
+r = await call(A, "PUT", `/library/suggestions/s1-${tag}`, { title: "Книга", section: "literature", fileId: `sg1-${tag}` });
+await call(A, "PUT", `/library/suggestions/s2-${tag}`, { title: "Черновик", section: "papers", fileId: `sg2-${tag}` });
+check("предложение с файлом", r.status === 200, JSON.stringify(r.data));
+r = await call(A, "PUT", `/library/suggestions/s3-${tag}`, { title: "Ссылка", section: "papers", url: "https://example.com" });
+r = await call(A, "DELETE", `/library/suggestions/s3-${tag}`);
+r = await call(A, "GET", "/library");
+check("предложения видны автору", r.data.library.suggestions.length === 2 && r.data.library.suggestions.every((s) => s.status === "review" && s.fileName), JSON.stringify(r.data));
+
 // ---------- Консоль разработчика (/admin) ----------
-for (const p of ["overview", "users", "organizations", "projects", "system", "audit"]) {
+for (const p of ["overview", "users", "organizations", "projects", "system", "audit", "tickets", "library"]) {
   r = await call(A, "GET", `/admin/${p}`);
   check(`admin: ${p} закрыт для обычного пользователя → 403`, r.status === 403);
 }
@@ -258,7 +289,7 @@ else {
   r = await call(D, "GET", "/admin/overview");
   check("admin: обзор", r.data.counts?.users >= 3 && r.data.newUsers.length === 90 && r.data.records.length === 14 && r.data.newUsers.at(-1).n >= 3, JSON.stringify(r.data).slice(0, 400));
   r = await call(D, "GET", "/admin/system");
-  check("admin: система", r.data.db?.bytes > 0 && r.data.db.migration.name >= "005" && Array.isArray(r.data.errors), JSON.stringify(r.data));
+  check("admin: система", r.data.db?.bytes > 0 && r.data.db.migration.name >= "006" && Array.isArray(r.data.errors), JSON.stringify(r.data));
   r = await call(D, "GET", "/admin/users");
   const uOf = (email) => r.data.users.find((u) => u.email === email);
   const bobId = uOf(bob.email)?.id, aliceId = uOf(alice.email)?.id, devId = uOf(devEmail)?.id;
@@ -268,6 +299,64 @@ else {
   check("admin: проекты", r.data.projects.some((p) => p.id === sp && p.org.id === so && p.recordCount === 1), JSON.stringify(r.data.projects[0]));
   r = await call(D, "GET", `/admin/projects/${sp}`);
   check("admin: проект с записями", r.data.records?.length === 1 && r.data.project.org.owner === alice.email);
+
+  // Тикеты
+  r = await call(D, "GET", "/admin/tickets");
+  const seen = r.data.tickets?.find((x) => x.id === tk);
+  check("admin: тикет с автором и организацией", seen?.userEmail === alice.email && seen.org?.kind === "org" && seen.record === "GN-0001", JSON.stringify(seen));
+  check("admin: вложение тикета доступно", (await call(D, "GET", `/files/tf-${tag}`)).status === 200);
+  r = await call(D, "POST", `/admin/tickets/${tk}/messages`, { text: "Проверяем" });
+  check("admin: ответ → ждём пользователя", r.data.ticket?.status === "waiting" && r.data.ticket.messages[1]?.author === devEmail, JSON.stringify(r.data));
+  r = await call(A, "GET", "/sync/changes?since=0");
+  check("тикет: счётчик непрочитанных", r.data.unreadTickets === 1);
+  r = await call(A, "GET", "/tickets");
+  check("тикет: ответ виден, имя сотрудника — нет", r.data.tickets[0].unread && r.data.tickets[0].messages[1].from === "support" && !JSON.stringify(r.data).includes(devEmail));
+  r = await call(A, "POST", `/tickets/${tk}/read`);
+  check("тикет: прочитан", r.data.unreadTickets === 0);
+  r = await call(A, "POST", `/tickets/${tk}/messages`, { text: "Спасибо" });
+  check("тикет: ответ пользователя → в работе", r.data.ticket?.status === "in_progress");
+  r = await call(D, "PATCH", `/admin/tickets/${tk}`, { priority: "high", status: "closed" });
+  check("admin: приоритет и закрытие", r.data.ticket?.priority === "high" && r.data.ticket.status === "closed");
+  r = await call(A, "POST", `/tickets/${tk}/messages`, { text: "Ещё" });
+  check("тикет: в закрытый не написать → 409", r.status === 409);
+  r = await call(A, "POST", `/tickets/${tk}/status`, { status: "open" });
+  check("тикет: открыт снова", r.data.ticket?.status === "open");
+
+  // Библиотека
+  const meta = { title: "Книга (ред.)", section: "literature", topic: "methods", format: "pdf", lang: "ru", year: 2020, tags: ["поле"] };
+  r = await call(D, "GET", "/admin/library");
+  check("admin: предложения на проверке", r.data.suggestions?.filter((s) => s.userEmail === alice.email && s.status === "review").length === 2);
+  r = await call(D, "POST", `/admin/library/suggestions/s1-${tag}/approve`, meta);
+  const cid = r.data.id;
+  check("admin: предложение опубликовано", r.status === 200 && cid, JSON.stringify(r.data));
+  r = await call(D, "POST", `/admin/library/suggestions/s1-${tag}/approve`, meta);
+  check("admin: второй раз → 409", r.status === 409);
+  r = await call(D, "POST", `/admin/library/suggestions/s2-${tag}/reject`, {});
+  check("admin: отказ без причины → 400", r.status === 400);
+  r = await call(D, "POST", `/admin/library/suggestions/s2-${tag}/reject`, { reason: "Нет прав" });
+  r = await call(A, "GET", "/library");
+  const sugg = (id) => r.data.library.suggestions.find((s) => s.id === id);
+  check("автор видит решения", sugg(`s1-${tag}`).catalogId === cid && sugg(`s2-${tag}`).status === "rejected" && sugg(`s2-${tag}`).note === "Нет прав");
+  check("файл отказа удалён", (await call(A, "GET", `/files/sg2-${tag}`)).status === 404);
+  r = await call(E, "GET", "/bootstrap");
+  check("каталог виден всем", r.data.library.catalog?.some((d) => d.id === cid && d.fileId === `sg1-${tag}`) && (await call(E, "GET", `/files/sg1-${tag}`)).status === 200);
+  check("автор не подменит опубликованный файл", (await upload(A, `sg1-${tag}`, "application/pdf", "x.pdf")).status === 403);
+  r = await call(D, "POST", `/admin/library/docs/${cid}/visibility`, { hidden: true });
+  r = await call(E, "GET", "/library");
+  check("скрытый документ и файл не видны", !r.data.library.catalog.some((d) => d.id === cid) && (await call(E, "GET", `/files/sg1-${tag}`)).status === 404);
+  r = await call(D, "POST", "/admin/library/docs", meta);
+  check("admin: без файла и ссылки → 400", r.status === 400 && r.data.error === "source_required");
+  await upload(D, `cf-${tag}`, "application/pdf", "новая.pdf");
+  r = await call(D, "PUT", `/admin/library/docs/${cid}`, { ...meta, fileId: `cf-${tag}` });
+  check("admin: замена файла удаляет старый", r.status === 200 && (await call(D, "GET", `/files/sg1-${tag}`)).status === 404);
+  r = await call(D, "DELETE", `/admin/library/docs/${cid}`);
+  check("admin: документ удалён вместе с файлом", r.status === 200 && (await call(D, "GET", `/files/cf-${tag}`)).status === 404);
+  r = await call(D, "GET", "/admin/audit");
+  check(
+    "журнал: тикет и библиотека",
+    r.data.entries.filter((e) => e.entityId === String(tk) || e.entityId === cid).map((e) => e.action).reverse().join() ===
+      "ticket.reply,ticket.update,library.approve,library.hide,library.edit,library.remove"
+  );
 
   // Организация: приостановка — только чтение
   const suspend = (verb, body) => call(D, "POST", `/admin/organizations/${so}/${verb}`, body);

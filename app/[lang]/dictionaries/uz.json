@@ -485,7 +485,12 @@
       "commentHint": "Material nimasi bilan foydali",
       "noTitle": "Nomini kiriting.",
       "badUrl": "Havola http:// yoki https:// bilan boshlanishi kerak.",
-      "submit": "Yuborish"
+      "submit": "Yuborish",
+      "fFile": "Fayl (agar boʻlsa)",
+      "sourceHint": "Fayl biriktiring yoki havolani kiriting — aks holda materialni eʼlon qilib boʻlmaydi.",
+      "noSource": "Fayl biriktiring yoki havolani kiriting.",
+      "failed": "Yuborib boʻlmadi. Aloqani tekshirib, qayta urinib koʻring.",
+      "sending": "Yuborilmoqda…"
     },
     "attach_": {
       "title": "Loyiha yoki yozuvga biriktirish",
@@ -496,6 +501,27 @@
       "toProject": "Butun loyihaga",
       "wholeProject": "butun loyiha",
       "toRecords": "Nuqtalarga (yozuvlarga)"
+    },
+    "statusPublished": "Eʼlon qilindi",
+    "statusRejected": "Rad etildi",
+    "rejectReason": "Sababi: {reason}",
+    "openInCatalog": "Katalogda ochish",
+    "openLink": "Havolani ochish",
+    "removeSuggestion": "Olib tashlash",
+    "server": {
+      "notFoundText": "Ehtimol, u oʻchirilgan yoki katalogdan yashirilgan.",
+      "emptyTabs": "Umumiy katalogda hozircha hujjatlar yoʻq. Foydali material bilsangiz, taklif qiling.",
+      "fileMissing": "Faylni olib boʻlmadi. Aloqani tekshirib, qayta urinib koʻring.",
+      "offlineFailed": "Faylni yuklab boʻlmadi. Aloqani tekshirib, qayta urinib koʻring.",
+      "deleteConfirm": "«{name}» kutubxonadan oʻchirilsinmi? Fayl serverdan oʻchiriladi, buni bekor qilib boʻlmaydi.",
+      "ownNote": "Fayl serverda saqlanadi va faqat sizga koʻrinadi.",
+      "demoNote": "Umumiy katalog hujjati: uni barcha foydalanuvchilar koʻradi.",
+      "noFileTitle": "Hujjatning fayli yoʻq",
+      "noFileText": "Material faqat havola orqali mavjud.",
+      "upload_": {
+        "saveFailed": "Faylni serverga yuklab boʻlmadi. Aloqani tekshirib, qayta urinib koʻring.",
+        "privacy": "Fayl serverda saqlanadi va faqat sizga koʻrinadi."
+      }
     }
   },
   "profileMenu": {
@@ -567,6 +593,24 @@
       "cancel": "Bekor qilish",
       "errSubject": "Mavzuni kiriting.",
       "errDescription": "Tavsif qoʻshing."
+    },
+    "unread": "yangi javob",
+    "loading": "Yuklanmoqda…",
+    "loadFailed": "Tiketlarni yuklab boʻlmadi.",
+    "retry": "Qayta urinish",
+    "sending": "Yuborilmoqda…",
+    "attach": "Fayl biriktirish",
+    "removeFile": "{name} faylini olib tashlash",
+    "filesLimit": "{n} tagacha fayl, har biri {mb} MB gacha",
+    "errors": {
+      "failed": "Yuborib boʻlmadi. Aloqani tekshirib, qayta urinib koʻring.",
+      "tooMany": "{n} tadan ortiq fayl biriktirib boʻlmaydi.",
+      "tooBig": "«{name}» fayli {mb} MB dan katta.",
+      "openFile": "Faylni ochib boʻlmadi.",
+      "too_many_tickets": "Bir sutkada 20 tadan ortiq tiket yaratib boʻlmaydi. Mavjud tiketga yozing.",
+      "ticket_closed": "Tiket yopilgan. Yozish uchun uni qayta oching.",
+      "text_too_long": "Xabar juda uzun — 10 000 belgigacha.",
+      "impersonation_read_only": "Siz foydalanuvchi sifatida kirgansiz — faqat koʻrish mumkin."
     }
   },
   "settings": {
@@ -2358,7 +2402,8 @@
       "suggestedBy": "{name}, {date}",
       "sources": {
         "file": "fayl",
-        "link": "havola"
+        "link": "havola",
+        "none": "fayl ham, havola ham yoʻq"
       },
       "reject": "Rad etish",
       "approve": "Eʼlon qilish",
@@ -2383,7 +2428,21 @@
         "topic": "Mavzu",
         "file": "Fayl",
         "status": "Holati"
-      }
+      },
+      "add": "+ Hujjat qoʻshish",
+      "addTitle": "Katalogning yangi hujjati",
+      "editTitle": "Hujjatni oʻzgartirish",
+      "approveTitle": "Taklifni eʼlon qilish",
+      "save": "Saqlash",
+      "edit": "Oʻzgartirish",
+      "openFile": "Faylni ochish",
+      "fSection": "Boʻlim",
+      "fUrl": "Havola",
+      "noSource": "Fayl biriktiring yoki havolani kiriting.",
+      "badUrl": "Havola http:// yoki https:// bilan boshlanishi kerak.",
+      "saveFailed": "Saqlab boʻlmadi ({code}). Aloqani tekshirib, qayta urinib koʻring.",
+      "visible": "Hujjatni Geo-Note’ning barcha foydalanuvchilari koʻradi.",
+      "emptyCatalog": "Katalogda hozircha hujjatlar yoʻq"
     },
     "tickets": {
       "title": "Tiketlar",
@@ -2430,7 +2489,8 @@
         "usersBlocked": "Bloklangan foydalanuvchilar: {n}",
         "orgsSuspended": "Toʻxtatilgan tashkilotlar: {n}",
         "suggestions": "Kutubxonada tekshiruvdagi materiallar: {n}",
-        "disk": "Server diskida {n} qoldi"
+        "disk": "Server diskida {n} qoldi",
+        "ticketsOpen": "Yangi tiketlar: {n}"
       },
       "actions": {
         "block": {
@@ -2475,6 +2535,16 @@
           "title": "“{name}” davom ettirilsinmi?",
           "text": "Aʼzolar yana loyiha va yozuvlar bilan ishlay oladi.",
           "confirm": "Davom ettirish"
+        },
+        "rejectDoc": {
+          "title": "«{name}» rad etilsinmi?",
+          "text": "Muallif sababini «Mening fayllarim» boʻlimida koʻradi. Biriktirilgan fayl oʻchiriladi.",
+          "confirm": "Rad etish"
+        },
+        "removeDoc": {
+          "title": "«{name}» oʻchirilsinmi?",
+          "text": "Hujjat va uning fayli barcha foydalanuvchilar uchun katalogdan oʻchiriladi. Buni bekor qilib boʻlmaydi. Vaqtincha olib tashlash uchun hujjatni yashiring.",
+          "confirm": "Oʻchirish"
         }
       },
       "errors": {
@@ -2482,7 +2552,8 @@
         "self": "Oʻz akkauntingizga qoʻllab boʻlmaydi.",
         "fixed_role": "Rol server sozlamalarida belgilangan.",
         "blocked": "Foydalanuvchi bloklangan.",
-        "other": "Bajarilmadi ({code}). Sahifani yangilab, qayta urinib koʻring."
+        "other": "Bajarilmadi ({code}). Sahifani yangilab, qayta urinib koʻring.",
+        "already_reviewed": "Taklif allaqachon koʻrib chiqilgan. Sahifani yangilang."
       },
       "system": {
         "api": "API",
@@ -2526,7 +2597,16 @@
           "user.revoke_developer": "Dasturchi rolini olib tashlash",
           "user.impersonate": "Foydalanuvchi sifatida kirish",
           "org.suspend": "Tashkilotni toʻxtatish",
-          "org.resume": "Tashkilotni davom ettirish"
+          "org.resume": "Tashkilotni davom ettirish",
+          "ticket.reply": "Tiketga javob",
+          "ticket.update": "Tiketni oʻzgartirish",
+          "library.add": "Hujjat qoʻshildi",
+          "library.edit": "Hujjat oʻzgartirildi",
+          "library.hide": "Hujjat yashirildi",
+          "library.show": "Hujjat koʻrsatildi",
+          "library.remove": "Hujjat oʻchirildi",
+          "library.approve": "Taklif eʼlon qilindi",
+          "library.reject": "Taklif rad etildi"
         }
       }
     }

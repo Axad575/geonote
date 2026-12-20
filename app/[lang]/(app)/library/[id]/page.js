@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Topbar } from "@/components/app/Topbar";
 import { DocumentCrumb, DocumentView } from "@/components/library/DocumentView";
 import { documents } from "@/lib/demo-data";
+import { libraryDict } from "@/lib/library-dict";
 import { getDictionary, getLocale } from "../../../dictionaries";
 
 // Демо-документы собираем заранее; свои файлы пользователя живут только в браузере
@@ -38,7 +39,7 @@ export default async function DocumentPage({ params }) {
           <DocumentView
             id={decodeURIComponent(id)}
             lang={lang}
-            t={dict.library}
+            t={libraryDict(dict.library)}
             types={dict.home.recordTypesShort}
             projectTpl={dict.home.projectName}
           />

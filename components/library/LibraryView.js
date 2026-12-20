@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader, Panel, Tag } from "@/components/ui/Panel";
 import { FilterSelect, SearchInput, Segmented, Tabs } from "@/components/ui/controls";
+import { refreshLibrary } from "@/lib/api/client";
 import { localeShort } from "@/lib/i18n/config";
 import { fill } from "@/lib/i18n/fill";
-import { docKey, isOwn, useLibrary } from "@/lib/library-store";
+import { docKey, docUrl, isOwn, useLibrary } from "@/lib/library-store";
 import { shortDate } from "@/lib/records";
 import { DocCover } from "./DocCover";
 import { AttachDialog, SuggestDialog, UploadDialog } from "./LibraryDialogs";
@@ -64,6 +65,11 @@ export function LibraryView({ t, lang, types, projectTpl }) {
   const [selectedId, setSelectedId] = useState(linked ? docKey(linked) : null);
   const [dialog, setDialog] = useState(null); // { kind: "upload" | "edit" | "suggest" | "attach", doc? }
   const [notice, setNotice] = useState(null);
+
+  // Новые документы каталога и решения по предложениям
+  useEffect(() => {
+    refreshLibrary().catch(() => {});
+  }, []);
 
   const inTab = (d, id) => (id === "saved" ? saved.has(docKey(d)) : id === "offline" ? offline.has(docKey(d)) : d.section === id);
   const inThisTab = docs.filter((d) => inTab(d, tab));
@@ -235,7 +241,7 @@ export function LibraryView({ t, lang, types, projectTpl }) {
             </ul>
           )}
 
-          {tab === "mine" && <Suggestions t={t} />}
+          {tab === "mine" && <Suggestions t={t} lang={lang} />}
         </section>
 
         {/* Предпросмотр */}
@@ -248,7 +254,7 @@ export function LibraryView({ t, lang, types, projectTpl }) {
             </span>
             {selected.description && <p className="m-0 line-clamp-4">{selected.description}</p>}
             <span className="text-muted">
-              {[selected.pages && fill(t.pagesN, { n: selected.pages }), `${t.formats[selected.format]} ${selected.sizeMb} MB`, localeShort[selected.lang]].filter(Boolean).join(" · ")}
+              {[selected.pages && fill(t.pagesN, { n: selected.pages }), [t.formats[selected.format], selected.sizeMb && `${selected.sizeMb} MB`].filter(Boolean).join(" "), localeShort[selected.lang]].filter(Boolean).join(" · ")}
             </span>
             <div className="flex flex-wrap gap-1">
               <Tag>{t.topics[selected.topic]}</Tag>
@@ -260,8 +266,13 @@ export function LibraryView({ t, lang, types, projectTpl }) {
             <Link href={`/${lang}/library/${docKey(selected)}`} className="gn-btn gn-btn-primary hover:no-underline min-[900px]:min-h-8 min-[900px]:py-[5px]">
               {t.open}
             </Link>
-            {!isOwn(selected) && (
-              <button type="button" className="gn-btn" aria-pressed={offline.has(docKey(selected))} onClick={() => lib.toggleOffline(selected)}>
+            {lib.canOffline(selected) && (
+              <button
+                type="button"
+                className="gn-btn"
+                aria-pressed={offline.has(docKey(selected))}
+                onClick={() => lib.toggleOffline(selected).catch(() => flash(t.offlineFailed))}
+              >
                 {offline.has(docKey(selected)) ? `✓ ${t.offlineReady}` : t.download}
               </button>
             )}
@@ -313,7 +324,9 @@ export function LibraryView({ t, lang, types, projectTpl }) {
 }
 
 // Предложенные материалы — во вкладке «Мои файлы»
-function Suggestions({ t }) {
+const STATUS = { review: ["statusReview"], published: ["statusPublished", "accent"], rejected: ["statusRejected", "danger"] };
+
+function Suggestions({ t, lang }) {
   const { suggestions, withdraw } = useLibrary();
   if (!suggestions.length) return null;
   return (
@@ -327,7 +340,8 @@ function Suggestions({ t }) {
               <br />
               <span className="text-muted">
                 {t.tabs[s.section]} · {shortDate(s.createdAt)}
-                {s.url && (
+                {s.fileName && ` · ${s.fileName}`}
+                {docUrl(s) && (
                   <>
                     {" · "}
                     <a href={s.url} target="_blank" rel="noopener noreferrer" className="break-all">
@@ -337,10 +351,16 @@ function Suggestions({ t }) {
                 )}
               </span>
               {s.comment && <span className="mt-1 block">{s.comment}</span>}
+              {s.status === "rejected" && s.note && <span className="mt-1 block text-danger">{fill(t.rejectReason, { reason: s.note })}</span>}
+              {s.status === "published" && s.catalogId && (
+                <Link href={`/${lang}/library/${s.catalogId}`} className="mt-1 block">
+                  {t.openInCatalog}
+                </Link>
+              )}
             </span>
-            <Tag>{t.statusReview}</Tag>
+            <Tag tone={STATUS[s.status]?.[1]}>{t[STATUS[s.status]?.[0]] ?? s.status}</Tag>
             <button type="button" className="gn-btn min-h-7 py-0.5" onClick={() => withdraw(s.id)}>
-              {t.withdraw}
+              {s.status === "review" ? t.withdraw : t.removeSuggestion}
             </button>
           </li>
         ))}

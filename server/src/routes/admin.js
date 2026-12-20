@@ -1,6 +1,7 @@
 import { statfs } from "node:fs/promises";
 import { totalmem, freemem, uptime as osUptime } from "node:os";
 import { cleanId, fail } from "../access.js";
+import { audit, reasonOf, requireDeveloper } from "../audit.js";
 import { createSession, roleForEmail } from "../auth.js";
 import { config } from "../config.js";
 import { many, one, tx } from "../db.js";
@@ -17,18 +18,6 @@ const IMPERSONATE_MINUTES = 60;
 const TZ = "Asia/Tashkent";
 
 const userId = (req) => (UUID.test(req.params.id) ? req.params.id : fail(404, "user_not_found"));
-
-function reasonOf(req, required = true) {
-  const s = String(req.body?.reason ?? "").trim().slice(0, 500);
-  if (required && s.length < 3) fail(400, "reason_required");
-  return s;
-}
-
-const audit = (c, actor, { action, entity, id, label, reason = "", data = {} }) =>
-  c.query(
-    `INSERT INTO audit_log (actor_id, actor_email, action, entity, entity_id, label, reason, data) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [actor.id, actor.email, action, entity, id, label, reason, data]
-  );
 
 async function lockUser(c, id) {
   const u = (await c.query(`SELECT * FROM users WHERE id = $1 FOR UPDATE`, [id])).rows[0];
@@ -60,9 +49,7 @@ async function diskOf() {
 }
 
 export default async function adminRoutes(app) {
-  app.addHook("preHandler", async (req) => {
-    if (req.user?.role !== "developer" || req.user.impersonated_by) fail(403, "forbidden");
-  });
+  app.addHook("preHandler", requireDeveloper);
 
   // ---------- Просмотр ----------
 
@@ -81,7 +68,8 @@ export default async function adminRoutes(app) {
         (SELECT count(*)::int FROM map_layers) AS layers,
         (SELECT count(*)::int FROM files) AS files,
         (SELECT coalesce(sum(size), 0)::float8 FROM files) AS "fileBytes",
-        (SELECT count(*)::int FROM library_suggestions WHERE status = 'review') AS suggestions`),
+        (SELECT count(*)::int FROM library_suggestions WHERE status = 'review') AS suggestions,
+        (SELECT count(*)::int FROM tickets WHERE status = 'open') AS "ticketsOpen"`),
       daily("users", 90),
       daily("records", 14),
       diskOf(),

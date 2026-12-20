@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import { cleanId, fail, MANAGE_ROLES, roleIn, WRITE_ROLES } from "../access.js";
 import { config } from "../config.js";
-import { one, q, tx } from "../db.js";
+import { one, pool, q, tx } from "../db.js";
+import { fileInUse, pathOf } from "../stored-files.js";
 
 const AVATAR_MAX = 2 * 1024 * 1024;
 
@@ -23,11 +23,21 @@ function imageType(b) {
 // настоящий тип — в X-File-Type, имя — в X-File-Name (encodeURIComponent),
 // ?workspace=<id> — файл виден участникам пространства; без него — только владельцу.
 
-const pathOf = (id) => join(config.filesDir, id);
+// Что браузер может показать сам. Остальное (HTML, SVG…) отдаём только как скачивание:
+// открытое по ссылке, оно выполнило бы чужой скрипт на нашем адресе
+const INLINE = /^(image\/(jpeg|png|webp|gif|avif|bmp)|application\/pdf|text\/plain|video\/|audio\/)/i;
+
+// Файлы каталога видят все, тикетов — автор тикета и разработчики, предложений — разработчики
+const SHARED_SQL = `SELECT
+    EXISTS (SELECT 1 FROM library_catalog WHERE file_id = $1 AND (NOT hidden OR $3))
+    OR EXISTS (SELECT 1 FROM ticket_files tf JOIN ticket_messages m ON m.id = tf.message_id JOIN tickets t ON t.id = m.ticket_id
+               WHERE tf.file_id = $1 AND (t.user_id = $2 OR $3))
+    OR ($3 AND EXISTS (SELECT 1 FROM library_suggestions WHERE file_id = $1)) AS ok`;
 
 async function canRead(user, f) {
   if (f.owner_id === user.id) return true;
-  return Boolean(f.workspace_id && (await roleIn(user.id, f.workspace_id)));
+  if (f.workspace_id && (await roleIn(user.id, f.workspace_id))) return true;
+  return (await one(SHARED_SQL, [f.id, user.id, user.role === "developer"])).ok;
 }
 
 export default async function fileRoutes(app) {
@@ -40,6 +50,7 @@ export default async function fileRoutes(app) {
     const id = cleanId(req.params.id);
     const existing = await one(`SELECT owner_id FROM files WHERE id = $1`, [id]);
     if (existing && existing.owner_id !== req.user.id) fail(403, "forbidden");
+    if (existing && (await fileInUse(pool, id))) fail(409, "file_in_use");
     const wsId = req.query.workspace ? cleanId(req.query.workspace) : null;
     if (wsId && !WRITE_ROLES.includes(await roleIn(req.user.id, wsId))) fail(403, "forbidden");
     if (!req.body || typeof req.body.pipe !== "function") fail(400, "expected_octet_stream");
@@ -87,7 +98,7 @@ export default async function fileRoutes(app) {
       .header("Content-Type", f.mime)
       .header("Content-Length", f.size)
       .header("Cache-Control", "private, max-age=3600")
-      .header("Content-Disposition", `inline; filename*=UTF-8''${encodeURIComponent(f.name || id)}`)
+      .header("Content-Disposition", `${INLINE.test(f.mime) ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(f.name || id)}`)
       .header("X-Content-Type-Options", "nosniff");
     return reply.send(createReadStream(pathOf(id)));
   });
@@ -165,6 +176,7 @@ export default async function fileRoutes(app) {
     if (!f) return { ok: true };
     const mine = f.owner_id === req.user.id;
     if (!mine && !(f.workspace_id && MANAGE_ROLES.includes(await roleIn(req.user.id, f.workspace_id)))) fail(403, "forbidden");
+    if (await fileInUse(pool, id)) fail(409, "file_in_use");
     await q(`DELETE FROM files WHERE id = $1`, [id]);
     await rm(pathOf(id), { force: true });
     return { ok: true };

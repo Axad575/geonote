@@ -2,6 +2,9 @@ import { cleanId, fail } from "../access.js";
 import { publicUser } from "../auth.js";
 import { many, one, q, tx } from "../db.js";
 import { deleteLayer, deleteProject, deleteRecord, saveLayer, saveProject, saveRecord } from "../entities.js";
+import { libraryOf, suggestionData } from "../library.js";
+import { eraseFile, ownFile, releaseFile } from "../stored-files.js";
+import { unreadTickets } from "./tickets.js";
 import { invitationsOf, workspacesOf } from "./workspaces.js";
 
 // Данные проектов, записей, слоёв и библиотеки хранятся объектом, как их держит фронтенд
@@ -31,7 +34,7 @@ export default async function dataRoutes(app) {
     // Курсор журнала /sync/changes — читается до данных: всё, что ≤ cursor, в ответе уже есть,
     // и сайт дальше спрашивает только изменения после него (автообновление)
     const cursor = Number((await one(`SELECT coalesce(max(seq), 0) AS top FROM sync_changes`)).top);
-    const [projects, records, layers, docs, suggestions, state, invitations] = await Promise.all([
+    const [projects, records, layers, library, unread, invitations] = await Promise.all([
       many(`SELECT id, workspace_id, data, updated_at FROM projects WHERE workspace_id = ANY($1) ORDER BY created_at DESC`, [wsIds]),
       many(`SELECT id, project_id, data, updated_at FROM records WHERE workspace_id = ANY($1) ORDER BY created_at DESC`, [wsIds]),
       many(
@@ -40,9 +43,8 @@ export default async function dataRoutes(app) {
          ORDER BY l.created_at DESC`,
         [wsIds, user.id]
       ),
-      many(`SELECT id, data FROM library_docs WHERE owner_id = $1 ORDER BY created_at DESC`, [user.id]),
-      many(`SELECT id, status, data FROM library_suggestions WHERE user_id = $1 ORDER BY created_at DESC`, [user.id]),
-      one(`SELECT data FROM user_state WHERE user_id = $1`, [user.id]),
+      libraryOf(user),
+      unreadTickets(user.id),
       invitationsOf(user.email),
     ]);
     return {
@@ -53,11 +55,8 @@ export default async function dataRoutes(app) {
       projects: projects.map((p) => ({ ...p.data, id: p.id, workspace: p.workspace_id, updated: relative(p.updated_at) })),
       records: records.map((r) => ({ ...r.data, id: r.id, project: r.project_id, updatedAt: r.updated_at })),
       layers: layers.map((l) => ({ ...l.data, id: l.id, project: l.project_id, scope: l.scope, author: l.author })),
-      library: {
-        mine: docs.map((d) => ({ ...d.data, id: d.id, author: user.email })),
-        suggestions: suggestions.map((s) => ({ ...s.data, id: s.id, status: s.status })),
-        state: state?.data ?? {},
-      },
+      library,
+      unreadTickets: unread,
     };
   });
 
@@ -90,6 +89,9 @@ export default async function dataRoutes(app) {
 
   // ---------- Библиотека ----------
 
+  // Каталог, свои документы, предложения и личное состояние — обновить без /bootstrap
+  app.get("/library", async (req) => ({ library: await libraryOf(req.user) }));
+
   app.put("/library/:id", async (req) => {
     const id = cleanId(req.params.id);
     const existing = await one(`SELECT owner_id FROM library_docs WHERE id = $1`, [id]);
@@ -110,17 +112,26 @@ export default async function dataRoutes(app) {
 
   app.put("/library/suggestions/:id", async (req) => {
     const id = cleanId(req.params.id);
-    const data = strip(req.body, ["id", "status"]);
-    await q(
-      `INSERT INTO library_suggestions (id, user_id, data) VALUES ($1, $2, $3)
-       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data WHERE library_suggestions.user_id = $2`,
-      [id, req.user.id, data]
-    );
+    const data = suggestionData(req.body);
+    await tx(async (c) => {
+      const s = (await c.query(`SELECT user_id, status FROM library_suggestions WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+      if (s && s.user_id !== req.user.id) fail(404, "suggestion_not_found");
+      // После проверки предложение не меняется; файл задаётся один раз, при отправке
+      if (s && s.status !== "review") fail(409, "already_reviewed");
+      if (s) return c.query(`UPDATE library_suggestions SET data = $2 WHERE id = $1`, [id, data]);
+      const fileId = await ownFile(c, req.user, req.body.fileId);
+      await c.query(`INSERT INTO library_suggestions (id, user_id, data, file_id) VALUES ($1, $2, $3, $4)`, [id, req.user.id, data, fileId]);
+    });
     return { id };
   });
 
   app.delete("/library/suggestions/:id", async (req) => {
-    await q(`DELETE FROM library_suggestions WHERE id = $1 AND user_id = $2`, [cleanId(req.params.id), req.user.id]);
+    const id = cleanId(req.params.id);
+    const file = await tx(async (c) => {
+      const s = (await c.query(`DELETE FROM library_suggestions WHERE id = $1 AND user_id = $2 RETURNING file_id`, [id, req.user.id])).rows[0];
+      return releaseFile(c, s?.file_id);
+    });
+    await eraseFile(file);
     return { ok: true };
   });
 

@@ -485,7 +485,12 @@
       "commentHint": "Why it’s useful",
       "noTitle": "Enter a title.",
       "badUrl": "The link must start with http:// or https://.",
-      "submit": "Send"
+      "submit": "Send",
+      "fFile": "File (if you have one)",
+      "sourceHint": "Attach a file or add a link — otherwise the material can’t be published.",
+      "noSource": "Attach a file or add a link.",
+      "failed": "Couldn’t send. Check your connection and try again.",
+      "sending": "Sending…"
     },
     "attach_": {
       "title": "Attach to project or record",
@@ -496,6 +501,27 @@
       "toProject": "To the whole project",
       "wholeProject": "whole project",
       "toRecords": "To points (records)"
+    },
+    "statusPublished": "Published",
+    "statusRejected": "Rejected",
+    "rejectReason": "Reason: {reason}",
+    "openInCatalog": "Open in catalog",
+    "openLink": "Open link",
+    "removeSuggestion": "Remove",
+    "server": {
+      "notFoundText": "It may have been deleted or hidden from the catalog.",
+      "emptyTabs": "The shared catalog has no documents yet. If you know a useful source, suggest it.",
+      "fileMissing": "Couldn’t get the file. Check your connection and try again.",
+      "offlineFailed": "Couldn’t download the file. Check your connection and try again.",
+      "deleteConfirm": "Delete “{name}” from the library? The file will be erased from the server. This can’t be undone.",
+      "ownNote": "The file is stored on the server and only you can see it.",
+      "demoNote": "Shared catalog document: every user can see it.",
+      "noFileTitle": "This document has no file",
+      "noFileText": "The material is only available by link.",
+      "upload_": {
+        "saveFailed": "Couldn’t upload the file to the server. Check your connection and try again.",
+        "privacy": "The file is stored on the server and only you can see it."
+      }
     }
   },
   "profileMenu": {
@@ -567,6 +593,24 @@
       "cancel": "Cancel",
       "errSubject": "Enter a subject.",
       "errDescription": "Add a description."
+    },
+    "unread": "new reply",
+    "loading": "Loading…",
+    "loadFailed": "Couldn’t load tickets.",
+    "retry": "Retry",
+    "sending": "Sending…",
+    "attach": "Attach file",
+    "removeFile": "Remove file {name}",
+    "filesLimit": "Up to {n} files, {mb} MB each",
+    "errors": {
+      "failed": "Couldn’t send. Check your connection and try again.",
+      "tooMany": "You can attach at most {n} files.",
+      "tooBig": "“{name}” is larger than {mb} MB.",
+      "openFile": "Couldn’t open the file.",
+      "too_many_tickets": "You can create at most 20 tickets a day. Add to an existing one instead.",
+      "ticket_closed": "This ticket is closed. Reopen it to write.",
+      "text_too_long": "The message is too long — 10,000 characters at most.",
+      "impersonation_read_only": "You’re signed in as a user — view only."
     }
   },
   "settings": {
@@ -2358,7 +2402,8 @@
       "suggestedBy": "from {name}, {date}",
       "sources": {
         "file": "file",
-        "link": "link"
+        "link": "link",
+        "none": "no file or link"
       },
       "reject": "Reject",
       "approve": "Publish",
@@ -2383,7 +2428,21 @@
         "topic": "Topic",
         "file": "File",
         "status": "Status"
-      }
+      },
+      "add": "+ Add document",
+      "addTitle": "New catalog document",
+      "editTitle": "Edit document",
+      "approveTitle": "Publish suggestion",
+      "save": "Save",
+      "edit": "Edit",
+      "openFile": "Open file",
+      "fSection": "Section",
+      "fUrl": "Link",
+      "noSource": "Attach a file or add a link.",
+      "badUrl": "The link must start with http:// or https://.",
+      "saveFailed": "Couldn’t save ({code}). Check your connection and try again.",
+      "visible": "Every Geo-Note user will see this document.",
+      "emptyCatalog": "The catalog has no documents yet"
     },
     "tickets": {
       "title": "Tickets",
@@ -2430,7 +2489,8 @@
         "usersBlocked": "Blocked users: {n}",
         "orgsSuspended": "Suspended organizations: {n}",
         "suggestions": "Library items awaiting review: {n}",
-        "disk": "{n} left on the server disk"
+        "disk": "{n} left on the server disk",
+        "ticketsOpen": "New tickets: {n}"
       },
       "actions": {
         "block": {
@@ -2475,6 +2535,16 @@
           "title": "Resume “{name}”?",
           "text": "Members can work with projects and records again.",
           "confirm": "Resume"
+        },
+        "rejectDoc": {
+          "title": "Reject “{name}”?",
+          "text": "The author will see the reason under “My files”. The attached file will be deleted.",
+          "confirm": "Reject"
+        },
+        "removeDoc": {
+          "title": "Delete “{name}”?",
+          "text": "The document and its file will be removed from the catalog for all users. This can’t be undone. To take it down temporarily, hide it instead.",
+          "confirm": "Delete"
         }
       },
       "errors": {
@@ -2482,7 +2552,8 @@
         "self": "You can't do this to your own account.",
         "fixed_role": "The role is set in the server settings.",
         "blocked": "The user is blocked.",
-        "other": "That didn't work ({code}). Refresh the page and try again."
+        "other": "That didn't work ({code}). Refresh the page and try again.",
+        "already_reviewed": "This suggestion has already been reviewed. Refresh the page."
       },
       "system": {
         "api": "API",
@@ -2526,7 +2597,16 @@
           "user.revoke_developer": "Remove developer role",
           "user.impersonate": "Sign in as user",
           "org.suspend": "Suspend organization",
-          "org.resume": "Resume organization"
+          "org.resume": "Resume organization",
+          "ticket.reply": "Ticket reply",
+          "ticket.update": "Ticket change",
+          "library.add": "Document added",
+          "library.edit": "Document edited",
+          "library.hide": "Document hidden",
+          "library.show": "Document shown",
+          "library.remove": "Document deleted",
+          "library.approve": "Suggestion published",
+          "library.reject": "Suggestion rejected"
         }
       }
     }

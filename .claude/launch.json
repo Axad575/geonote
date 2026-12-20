@@ -23,6 +23,21 @@
       "env": {
         "GN_API_URL": ""
       }
+    },
+    {
+      "name": "geonote-prod-local-api",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "next",
+        "start",
+        "-p",
+        "3006"
+      ],
+      "port": 3006,
+      "env": {
+        "GN_API_URL": "http://localhost:4000",
+        "GN_SESSION_SECRET": "local-test-secret"
+      }
     }
   ]
 }

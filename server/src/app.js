@@ -5,10 +5,12 @@ import { config } from "./config.js";
 import { one } from "./db.js";
 import { rememberError } from "./errors-log.js";
 import adminRoutes from "./routes/admin.js";
+import adminSupportRoutes from "./routes/admin-support.js";
 import authRoutes from "./routes/auth.js";
 import dataRoutes from "./routes/data.js";
 import fileRoutes from "./routes/files.js";
 import syncRoutes from "./routes/sync.js";
+import ticketRoutes from "./routes/tickets.js";
 import workspaceRoutes from "./routes/workspaces.js";
 
 export function buildApp(opts = {}) {
@@ -55,7 +57,9 @@ export function buildApp(opts = {}) {
       await v1.register(dataRoutes);
       await v1.register(fileRoutes);
       await v1.register(syncRoutes);
+      await v1.register(ticketRoutes);
       await v1.register(adminRoutes);
+      await v1.register(adminSupportRoutes);
     },
     { prefix: "/v1" }
   );

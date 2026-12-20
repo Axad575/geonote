@@ -130,11 +130,12 @@
 
 ## Документ библиотеки
 
-Демо — `documents` в `lib/demo-data.js`, свои — `mine` в `lib/library-store.js`.
+Демо — `documents` в `lib/demo-data.js`, свои — `mine` в `lib/library-store.js`, общий каталог
+в режиме сервера — `catalog` (таблица `library_catalog`).
 
 | Поле | Тип | Описание |
 |---|---|---|
-| `id` | number \| string | демо — число, свои — `"u-…"`; сравнивать через `docKey()` |
+| `id` | number \| string | демо — число, свои — `"u-…"`, каталог — `"c-…"`; сравнивать через `docKey()` |
 | `section` | literature / papers / mine | |
 | `title`, `authors`, `description` | string | на языке документа |
 | `tags[]` | string | |
@@ -143,8 +144,11 @@
 | `lang` | ru / uz / en | |
 | `year`, `pages`, `sizeMb` | number | |
 | `fileName`, `mime`, `author`, `createdAt` | | только у своих; содержимое — в IndexedDB по `id` |
+| `fileId`, `url` | string | у каталога: файл на сервере и/или ссылка (`docFile()`, `docUrl()`) |
 
-**Предложение материала**: `{ id: "s-…", title, authors, url, section, comment, status: "review", createdAt }`.
+**Предложение материала**: `{ id: "s-…", title, authors, url, section, comment, createdAt,
+status: "review" | "published" | "rejected", note, catalogId, fileId, fileName }` — поля после `status`
+приходят с сервера.
 
 ## Хранение в браузере
 
@@ -156,6 +160,7 @@
 | `gn-map-layers-v1` | localStorage | слои карты и свои карты |
 | `gn-basemap` | localStorage | выбранная подложка |
 | `gn-library-v1` | localStorage | `{ saved[], offline[], mine[], suggestions[] }` |
+| `gn-library-offline` | localStorage | режим сервера: `{ id документа: id файла }`, сами файлы — в `gn-files` |
 | `gn-recent-searches` | localStorage | недавние запросы поиска |
 | `gn-theme` | localStorage | system / light / dark |
 | `NEXT_LOCALE` | cookie | язык |

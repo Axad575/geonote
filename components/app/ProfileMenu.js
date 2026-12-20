@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useUnreadTickets } from "@/lib/api/client";
 import { usePopover } from "@/components/ui/usePopover";
 import { useWorkspace } from "@/lib/workspace-store";
 import { workspaceName } from "@/lib/workspaces";
@@ -33,6 +34,7 @@ export function ProfileMenu({ lang, t, tw, roles }) {
   const { open, setOpen, ref } = usePopover();
   const { account, current, role, invitations } = useWorkspace();
   const pathname = usePathname();
+  const unread = useUnreadTickets();
 
   // Переход Next.js на ту же страницу с другим #якорем не вызывает hashchange,
   // поэтому на текущей странице меняем якорь сами — браузер пришлёт событие,
@@ -48,11 +50,12 @@ export function ProfileMenu({ lang, t, tw, roles }) {
   };
   const close = () => setOpen(false);
 
-  const item = (href, icon, label) => (
+  const item = (href, icon, label, count = 0) => (
     <li>
       <Link href={href} className="gn-menu-item" onClick={(e) => onItemClick(e, href)}>
         <Icon name={icon} />
-        {label}
+        <span className="flex-1">{label}</span>
+        {count > 0 && <span className="rounded-full bg-danger px-1.5 text-[11px] font-semibold text-white">{count}</span>}
       </Link>
     </li>
   );
@@ -109,7 +112,7 @@ export function ProfileMenu({ lang, t, tw, roles }) {
               </Link>
             </li>
             {item(`/${lang}/settings`, "settings", t.settings)}
-            {item(`/${lang}/tickets`, "help", t.support)}
+            {item(`/${lang}/tickets`, "help", t.support, unread)}
           </ul>
 
           <div className="gn-menu-sep" />

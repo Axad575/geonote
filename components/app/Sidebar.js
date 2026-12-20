@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoMark } from "@/components/Logo";
+import { useUnreadTickets } from "@/lib/api/client";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 // t — раздел nav из словаря, tw — workspaces
 export function Sidebar({ lang, t, tw }) {
   const pathname = usePathname();
+  const unread = useUnreadTickets();
 
   const main = [
     { href: `/${lang}`, label: t.home },
@@ -17,12 +19,12 @@ export function Sidebar({ lang, t, tw }) {
     { href: `/${lang}/library`, label: t.library },
   ];
   const bottom = [
-    { href: `/${lang}/tickets`, label: t.tickets },
+    { href: `/${lang}/tickets`, label: t.tickets, count: unread },
     { href: `/${lang}/download`, label: t.download },
     { href: `/${lang}/settings`, label: t.settings },
   ];
 
-  const item = ({ href, label }) => {
+  const item = ({ href, label, count }) => {
     // Раздел подсвечен и на вложенных страницах (/projects/a/edit)
     const active = pathname === href || (href !== `/${lang}` && pathname.startsWith(`${href}/`));
     return (
@@ -30,11 +32,12 @@ export function Sidebar({ lang, t, tw }) {
         key={href}
         href={href}
         aria-current={active ? "page" : undefined}
-        className={`rounded-[6px] px-2 py-[7px] text-text hover:bg-bg hover:no-underline ${
+        className={`flex items-center rounded-[6px] px-2 py-[7px] text-text hover:bg-bg hover:no-underline ${
           active ? "bg-accent-soft font-semibold hover:bg-accent-soft" : ""
         }`}
       >
-        {label}
+        <span className="flex-1">{label}</span>
+        {count > 0 && <span className="rounded-full bg-danger px-1.5 text-[11px] font-semibold text-white">{count}</span>}
       </Link>
     );
   };
