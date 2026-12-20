@@ -8,7 +8,8 @@ import { format, getDictionary, getLocale } from "../../dictionaries";
 
 // Страница скачивания мобильного приложения (Android, установка из APK).
 // Открыта без входа и на телефоне. Данные сборки — androidApk в lib/device.js:
-// пока файла нет, кнопка неактивна, вместо версии и размера — «уточняется».
+// пока файла нет, показываем «Приложение пока недоступно», кнопка неактивна,
+// раздел «Установка» скрыт, вместо версии и размера — «уточняется».
 
 export async function generateMetadata() {
   const dict = await getDictionary();
@@ -69,7 +70,7 @@ export default async function DownloadPage() {
             <Logo size={32} textSize={18} />
           </Link>
           <nav aria-label={t.nav.label} className="flex flex-wrap gap-4">
-            <a href="#install" className="text-text">{t.nav.install}</a>
+            {apk.url && <a href="#install" className="text-text">{t.nav.install}</a>}
             <a href="#req" className="text-text">{t.nav.req}</a>
             <a href="#other" className="text-text">{t.nav.other}</a>
           </nav>
@@ -87,24 +88,32 @@ export default async function DownloadPage() {
               <span className="gn-tag self-start px-2.5 text-[12px]">{t.badge}</span>
               <h1 className="m-0 text-[34px] leading-[1.1] font-semibold min-[900px]:text-[44px]">{t.title}</h1>
               <p className="m-0 max-w-[520px] text-[17px] text-muted">{t.lead}</p>
+              {!apk.url && (
+                <div className="max-w-[520px] rounded-[8px] border border-accent bg-accent-soft px-4 py-3">
+                  <strong className="block text-[17px]">{t.notReadyTitle}</strong>
+                  <span>{t.notReady}</span>
+                </div>
+              )}
               <div className="flex flex-wrap gap-3">
                 <Action href={apk.url} primary soon={t.soon}>
                   <DownloadIcon />
                   {t.downloadApk}
                 </Action>
-                <a href="#install" className="gn-btn min-h-[44px] px-[18px] text-[15px] text-text">
-                  {t.howTo}
-                </a>
+                {apk.url && (
+                  <a href="#install" className="gn-btn min-h-[44px] px-[18px] text-[15px] text-text">
+                    {t.howTo}
+                  </a>
+                )}
               </div>
-              <span className="text-[13px] text-muted">
-                {apk.url
-                  ? format(t.meta, {
-                      version: apk.version ?? unknown,
-                      size: apk.sizeMb ?? unknown,
-                      min: apk.minAndroid ?? unknown,
-                    })
-                  : t.notReady}
-              </span>
+              {apk.url && (
+                <span className="text-[13px] text-muted">
+                  {format(t.meta, {
+                    version: apk.version ?? unknown,
+                    size: apk.sizeMb ?? unknown,
+                    min: apk.minAndroid ?? unknown,
+                  })}
+                </span>
+              )}
             </div>
             <div className="min-w-0 flex-[1_1_440px] [&>figure]:mt-0 [&>figure]:max-w-none">
               <FieldMapPreview t={dict.login.preview} />
@@ -112,28 +121,30 @@ export default async function DownloadPage() {
           </div>
         </section>
 
-        <section id="install" className={`${sections} border-y border-border bg-surface py-12`}>
-          <div className={wrap}>
-            <h2 className="m-0 mb-2 text-[28px] font-semibold">{t.installTitle}</h2>
-            <p className="m-0 mb-6 text-muted">{t.installText}</p>
-            <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4 p-0">
-              {t.steps.map((s, i) => (
-                <li key={i} className={card}>
-                  <span
-                    aria-hidden="true"
-                    className="flex size-8 flex-none items-center justify-center rounded-full border border-accent bg-accent-soft font-semibold text-accent"
-                  >
-                    {i + 1}
-                  </span>
-                  <div>
-                    <h3 className="m-0 mb-1.5 text-[17px] font-semibold">{s.title}</h3>
-                    <p className="m-0 text-muted">{s.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        {apk.url && (
+          <section id="install" className={`${sections} border-y border-border bg-surface py-12`}>
+            <div className={wrap}>
+              <h2 className="m-0 mb-2 text-[28px] font-semibold">{t.installTitle}</h2>
+              <p className="m-0 mb-6 text-muted">{t.installText}</p>
+              <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4 p-0">
+                {t.steps.map((s, i) => (
+                  <li key={i} className={card}>
+                    <span
+                      aria-hidden="true"
+                      className="flex size-8 flex-none items-center justify-center rounded-full border border-accent bg-accent-soft font-semibold text-accent"
+                    >
+                      {i + 1}
+                    </span>
+                    <div>
+                      <h3 className="m-0 mb-1.5 text-[17px] font-semibold">{s.title}</h3>
+                      <p className="m-0 text-muted">{s.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        )}
 
         <section id="req" className={`${sections} py-14`}>
           <div className={wrap}>

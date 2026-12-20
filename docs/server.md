@@ -75,6 +75,7 @@ ssh -i "$HOME\.ssh\ssh-key-2026-12-13.key" ubuntu@129.151.145.95 "uptime; free -
 /etc/iptables/rules.v4             правила файрвола (сохраняются после перезагрузки)
 
 /var/lib/geonote/files/            загруженные файлы (владелец — пользователь geonote)
+/var/www/geonote-download/         сборки Android (APK), раздаёт nginx
 /var/lib/postgresql/18/main/       данные PostgreSQL
 /swapfile                          подкачка 2 ГБ
 
@@ -229,6 +230,28 @@ sudo certbot renew --dry-run --no-random-sleep-on-renew   # пробное пр�
 
 Сертификат Let's Encrypt действует 90 дней и продлевается сам за ~30 дней до окончания.
 Если продление сломается, Let's Encrypt напишет на почту владельца.
+
+## Сборки Android (APK)
+
+Файлы из `/var/www/geonote-download/` nginx отдаёт по адресу `https://api.geonote.uz/download/…`
+напрямую, без API. Каждая версия лежит отдельным файлом, `geonote.apk` — ссылка на последнюю.
+
+Выложить версию 1.0.0: сначала с компьютера (PowerShell)
+
+```powershell
+scp -i $HOME\.ssh\ssh-key-2026-12-13.key .\geonote.apk ubuntu@129.151.145.95:/var/www/geonote-download/geonote-1.0.0.apk
+```
+
+затем на сервере
+
+```bash
+cd /var/www/geonote-download
+ln -sfn geonote-1.0.0.apk geonote.apk   # откат — та же команда со старой версией
+curl -sI https://api.geonote.uz/download/geonote.apk | head -1   # должно быть 200
+```
+
+После этого обновите `androidApk` в `lib/device.js` (адрес, версия, размер, минимальный Android)
+и выложите сайт.
 
 В логах много запросов `GET /`, `/robots.txt`, `/wp-login.php` с кодом 404 — это сканеры
 интернета, они проверяют любой новый адрес. Вреда нет.

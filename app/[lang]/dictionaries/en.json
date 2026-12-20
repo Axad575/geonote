@@ -179,7 +179,8 @@
     "googlePlayCaption": "Get it on",
     "soon": "Coming soon",
     "desktopHint": "Until the app is out, open this address on a computer.",
-    "androidApk": "Download for Android (APK)"
+    "androidApk": "Download for Android (APK)",
+    "androidSoon": "Android app — coming soon"
   },
   "download": {
     "pageTitle": "Download Geo-Note for Android",
@@ -197,7 +198,8 @@
     "howTo": "How to install",
     "soon": "Soon",
     "meta": "Version {version} · {size} MB · Android {min}+",
-    "notReady": "The build is being prepared. The file link will appear on this page.",
+    "notReadyTitle": "The app isn’t available yet",
+    "notReady": "You’ll be able to download it from this page soon. Until then, use the web version on a computer.",
     "installTitle": "Install in three steps",
     "installText": "The app isn’t in a store, so your phone will ask you to allow installing from a file.",
     "steps": [

@@ -179,7 +179,8 @@
     "googlePlayCaption": "Yuklab olish",
     "soon": "Tez kunda",
     "desktopHint": "Ilova chiqquncha bu manzilni kompyuterda oching.",
-    "androidApk": "Android uchun yuklab olish (APK)"
+    "androidApk": "Android uchun yuklab olish (APK)",
+    "androidSoon": "Android ilovasi — tez kunda"
   },
   "download": {
     "pageTitle": "Android uchun Geo-Note’ni yuklab olish",
@@ -197,7 +198,8 @@
     "howTo": "Qanday oʻrnatiladi",
     "soon": "Tez kunda",
     "meta": "Versiya {version} · {size} MB · Android {min}+",
-    "notReady": "Ilova tayyorlanmoqda. Fayl havolasi shu sahifada paydo boʻladi.",
+    "notReadyTitle": "Ilova hozircha mavjud emas",
+    "notReady": "Tez orada uni shu sahifadan yuklab olish mumkin boʻladi. Hozircha kompyuterda veb-versiyadan foydalaning.",
     "installTitle": "Uch qadamda oʻrnatish",
     "installText": "Ilova doʻkonda yoʻq, shuning uchun telefon fayldan oʻrnatishga ruxsat soʻraydi.",
     "steps": [

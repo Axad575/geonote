@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { appLinks } from "@/lib/device";
+import { androidApk, appLinks } from "@/lib/device";
 import { getDictionary, getLocale } from "../../dictionaries";
 
 export async function generateMetadata() {
@@ -107,7 +107,7 @@ export default async function MobilePage() {
         </div>
 
         <Link href={`/${lang}/download`} className="font-semibold">
-          {t.androidApk}
+          {androidApk.url ? t.androidApk : t.androidSoon}
         </Link>
 
         <p className="m-0 text-muted">{t.desktopHint}</p>
